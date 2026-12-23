@@ -1,6 +1,7 @@
 package webui
 
 import (
+	"context"
 	_ "embed"
 	"encoding/json"
 	"fmt"
@@ -33,6 +34,7 @@ type StatusItem struct {
 type StatusSnapshot struct {
 	Version  string       `json:"version"`
 	Running  bool         `json:"running"`
+	Stopping bool         `json:"stopping"`
 	Progress int          `json:"progress"`
 	Total    int          `json:"total"`
 	Logs     []string     `json:"logs"`
@@ -45,6 +47,8 @@ type State struct {
 
 	mu       sync.Mutex
 	running  bool
+	stopping bool
+	cancel   context.CancelFunc
 	progress int
 	total    int
 	logs     []string
@@ -107,6 +111,7 @@ func (s *State) Snapshot() StatusSnapshot {
 	return StatusSnapshot{
 		Version:  config.Version,
 		Running:  s.running,
+		Stopping: s.stopping,
 		Progress: s.progress,
 		Total:    s.total,
 		Logs:     logsCopy,
@@ -120,7 +125,10 @@ func (s *State) StartScrape(path, site string) bool {
 		s.mu.Unlock()
 		return false
 	}
+	ctx, cancel := context.WithCancel(context.Background())
 	s.running = true
+	s.stopping = false
+	s.cancel = cancel
 	s.progress = 0
 	s.total = 0
 	s.logs = []string{}
@@ -129,8 +137,11 @@ func (s *State) StartScrape(path, site string) bool {
 
 	go func() {
 		defer func() {
+			cancel()
 			s.mu.Lock()
 			s.running = false
+			s.stopping = false
+			s.cancel = nil
 			s.mu.Unlock()
 		}()
 		cfg, err := s.LoadConfig()
@@ -147,8 +158,23 @@ func (s *State) StartScrape(path, site string) bool {
 			s.AppendLog("[-] Failed to initialize pipeline: " + err.Error())
 			return
 		}
-		pipe.ProcessDirectory(path, site)
+		pipe.ProcessDirectoryCtx(ctx, path, site)
 	}()
+	return true
+}
+
+func (s *State) StopScrape() bool {
+	s.mu.Lock()
+	if !s.running || s.cancel == nil {
+		s.mu.Unlock()
+		return false
+	}
+	s.stopping = true
+	cancel := s.cancel
+	s.mu.Unlock()
+
+	s.AppendLog("[!] Stopping scrape task...")
+	cancel()
 	return true
 }
 
@@ -250,6 +276,18 @@ func NewHandler(state *State) http.Handler {
 			return
 		}
 		writeJSON(w, http.StatusAccepted, map[string]bool{"started": true})
+	})
+
+	mux.HandleFunc("/api/scrape/stop", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+			return
+		}
+		if !state.StopScrape() {
+			writeJSON(w, http.StatusConflict, map[string]string{"error": "no scrape running"})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]bool{"stopping": true})
 	})
 
 	mux.HandleFunc("/api/emby/sync", func(w http.ResponseWriter, r *http.Request) {

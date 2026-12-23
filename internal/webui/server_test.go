@@ -57,4 +57,11 @@ func TestWebUIEndpoints(t *testing.T) {
 	if reloaded.Common.Website != "javdb" {
 		t.Fatalf("expected persisted website=javdb, got %q", reloaded.Common.Website)
 	}
+
+	// 4. POST /api/scrape/stop when idle returns 409 Conflict
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/scrape/stop", nil))
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("expected 409 when stopping idle scrape, got %d", rec.Code)
+	}
 }

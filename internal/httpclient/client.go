@@ -38,9 +38,16 @@ func NewDomainRateLimiter(cfg config.RateLimitConfig) *DomainRateLimiter {
 }
 
 func (l *DomainRateLimiter) Wait(siteKey string) {
+	_ = l.WaitCtx(context.Background(), siteKey)
+}
+
+func (l *DomainRateLimiter) WaitCtx(ctx context.Context, siteKey string) error {
+	if ctx != nil && ctx.Err() != nil {
+		return ctx.Err()
+	}
 	intervalSec := l.cfg.ForSite(siteKey)
 	if intervalSec <= 0 {
-		return
+		return nil
 	}
 	interval := time.Duration(intervalSec * float64(time.Second))
 
@@ -58,8 +65,19 @@ func (l *DomainRateLimiter) Wait(siteKey string) {
 	l.mu.Unlock()
 
 	if sleep > 0 {
-		time.Sleep(sleep)
+		if ctx == nil {
+			time.Sleep(sleep)
+			return nil
+		}
+		timer := time.NewTimer(sleep)
+		defer timer.Stop()
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-timer.C:
+		}
 	}
+	return nil
 }
 
 // Client is a concurrency-safe HTTP client with proxy, retry, rate-limiting, and per-site cookies.
@@ -68,6 +86,8 @@ type Client struct {
 	cfg        *config.AppConfig
 	limiter    *DomainRateLimiter
 	hostToSite map[string]string
+	ctxMu      sync.RWMutex
+	ctx        context.Context
 }
 
 // NewFromConfig builds a Client from AppConfig.
@@ -148,6 +168,23 @@ func (c *Client) SetTransport(rt http.RoundTripper) {
 	c.httpClient.Transport = rt
 }
 
+// SetContext binds a cancellation context for subsequent requests on this client.
+func (c *Client) SetContext(ctx context.Context) {
+	c.ctxMu.Lock()
+	c.ctx = ctx
+	c.ctxMu.Unlock()
+}
+
+func (c *Client) activeContext() context.Context {
+	c.ctxMu.RLock()
+	ctx := c.ctx
+	c.ctxMu.RUnlock()
+	if ctx == nil {
+		return context.Background()
+	}
+	return ctx
+}
+
 func (c *Client) resolveSite(rawURL string) string {
 	u, err := url.Parse(rawURL)
 	if err != nil {
@@ -218,16 +255,22 @@ func (c *Client) Do(method, rawURL string, body io.Reader, headers map[string]st
 		}
 	}
 
+	ctx := c.activeContext()
 	var lastErr error
 	for attempt := 0; attempt < retries; attempt++ {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		if site != "" {
-			c.limiter.Wait(site)
+			if err := c.limiter.WaitCtx(ctx, site); err != nil {
+				return nil, err
+			}
 		}
 		var reqBody io.Reader
 		if bodyBytes != nil {
 			reqBody = strings.NewReader(string(bodyBytes))
 		}
-		req, err := http.NewRequest(method, rawURL, reqBody)
+		req, err := http.NewRequestWithContext(ctx, method, rawURL, reqBody)
 		if err != nil {
 			return nil, err
 		}
@@ -243,16 +286,31 @@ func (c *Client) Do(method, rawURL string, body io.Reader, headers map[string]st
 
 		resp, err := c.httpClient.Do(req)
 		if err != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
 			lastErr = err
 			if attempt+1 < retries {
-				time.Sleep(time.Duration(attempt+1) * 300 * time.Millisecond)
+				timer := time.NewTimer(time.Duration(attempt+1) * 300 * time.Millisecond)
+				select {
+				case <-ctx.Done():
+					timer.Stop()
+					return nil, ctx.Err()
+				case <-timer.C:
+				}
 			}
 			continue
 		}
 		if resp.StatusCode >= 500 && attempt+1 < retries {
 			resp.Body.Close()
 			lastErr = fmt.Errorf("HTTP %d from %s", resp.StatusCode, rawURL)
-			time.Sleep(time.Duration(attempt+1) * 300 * time.Millisecond)
+			timer := time.NewTimer(time.Duration(attempt+1) * 300 * time.Millisecond)
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				return nil, ctx.Err()
+			case <-timer.C:
+			}
 			continue
 		}
 		return resp, nil
@@ -301,9 +359,27 @@ func (c *Client) PostFormText(rawURL string, form url.Values, cookies map[string
 	return string(b), nil
 }
 
-// DownloadFile downloads a remote resource to dest atomically.
+// DownloadFile downloads a remote resource to dest atomically using a same-origin Referer.
 func (c *Client) DownloadFile(rawURL, dest string) error {
-	resp, err := c.Do(http.MethodGet, rawURL, nil, nil, nil)
+	return c.DownloadFileWithReferer(rawURL, dest, "")
+}
+
+// DownloadFileWithReferer downloads a remote resource with Referer and image Accept headers.
+// Many target CDNs (e.g. JavBus, JavDB, DMM) return 403 Forbidden without a matching Referer.
+func (c *Client) DownloadFileWithReferer(rawURL, dest, referer string) error {
+	ref := strings.TrimSpace(referer)
+	if ref == "" {
+		if u, err := url.Parse(rawURL); err == nil && u.Scheme != "" && u.Host != "" {
+			ref = u.Scheme + "://" + u.Host + "/"
+		}
+	}
+	headers := map[string]string{
+		"Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+	}
+	if ref != "" {
+		headers["Referer"] = ref
+	}
+	resp, err := c.Do(http.MethodGet, rawURL, nil, headers, nil)
 	if err != nil {
 		return err
 	}

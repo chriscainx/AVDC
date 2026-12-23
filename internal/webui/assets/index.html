@@ -147,7 +147,7 @@
 </head>
 <body>
   <aside>
-    <div class="brand">AVDC <span>v4.0</span></div>
+    <div class="brand">AVDC <span id="app-version">v5.0.2</span></div>
     <button class="nav-btn active" data-page="scrape">刮削控制台</button>
     <button class="nav-btn" data-page="parse">番号预览</button>
     <button class="nav-btn" data-page="settings">系统设置</button>
@@ -177,8 +177,9 @@
               <option value="xcity">xcity</option>
             </select>
           </div>
-          <div style="align-self:flex-end;">
+          <div style="align-self:flex-end; display:flex; gap:8px;">
             <button id="btn-start-scrape" class="btn btn-primary">开始刮削</button>
+            <button id="btn-stop-scrape" class="btn" style="display:none; background:#dc2626; color:#fff;">停止刮削</button>
           </div>
         </div>
         <div class="progress-wrap"><div id="progress-bar" class="progress-bar"></div></div>
@@ -378,12 +379,19 @@
     async function pollStatus() {
       const res = await fetch("/api/status");
       const st = await res.json();
+      if (st.version) {
+        document.getElementById("app-version").textContent = "v" + st.version;
+      }
       const pct = st.total > 0 ? Math.round((st.progress / st.total) * 100) : 0;
       document.getElementById("progress-bar").style.width = pct + "%";
       document.getElementById("progress-text").textContent = st.running
-        ? `运行中: ${st.progress}/${st.total} (${pct}%)`
+        ? (st.stopping ? `正在停止... (${st.progress}/${st.total})` : `运行中: ${st.progress}/${st.total} (${pct}%)`)
         : `空闲 (${st.progress}/${st.total})`;
       document.getElementById("btn-start-scrape").disabled = st.running;
+      const stopBtn = document.getElementById("btn-stop-scrape");
+      stopBtn.style.display = st.running ? "inline-block" : "none";
+      stopBtn.disabled = !!st.stopping;
+      stopBtn.textContent = st.stopping ? "正在停止..." : "停止刮削";
       if (st.logs && st.logs.length) {
         const lb = document.getElementById("log-box");
         lb.textContent = st.logs.join("\n");
@@ -408,6 +416,12 @@
       });
       if (res.ok) { toast("已开始刮削"); pollStatus(); }
       else toast("已有任务在运行");
+    });
+
+    document.getElementById("btn-stop-scrape").addEventListener("click", async () => {
+      const res = await fetch("/api/scrape/stop", { method: "POST" });
+      if (res.ok) { toast("正在停止刮削..."); pollStatus(); }
+      else toast("当前没有运行中的任务");
     });
 
     async function runEmby(dryRun) {

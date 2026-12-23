@@ -1,6 +1,7 @@
 package pipeline
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"io/fs"
@@ -130,21 +131,32 @@ func (p *Pipeline) moveToFailed(src, failedDir string) {
 	}
 }
 
-func (p *Pipeline) downloadImage(rawURL, dest string) bool {
+func (p *Pipeline) downloadImageWithReferer(ctx context.Context, rawURL, dest, referer string) error {
 	if !strings.HasPrefix(rawURL, "http") {
-		return false
+		return fmt.Errorf("invalid image URL %q", rawURL)
 	}
 	if media.IsValidImage(dest) {
-		return true
+		return nil
 	}
 	retries := max(1, p.cfg.Proxy.Retry)
+	var lastErr error
 	for i := 0; i < retries; i++ {
-		if err := p.http.DownloadFile(rawURL, dest); err == nil && media.IsValidImage(dest) {
-			return true
+		if ctx != nil && ctx.Err() != nil {
+			_ = os.Remove(dest)
+			return ctx.Err()
+		}
+		err := p.http.DownloadFileWithReferer(rawURL, dest, referer)
+		if err == nil {
+			if media.IsValidImage(dest) {
+				return nil
+			}
+			lastErr = fmt.Errorf("downloaded content is not a valid image")
+		} else {
+			lastErr = err
 		}
 	}
 	_ = os.Remove(dest)
-	return false
+	return lastErr
 }
 
 func (p *Pipeline) moveMediaAndSubtitles(srcPath, outputDir, namingRule, failedDir string) bool {
@@ -205,6 +217,24 @@ func (p *Pipeline) cleanupEmptyDirs(rootDir string) {
 
 // ProcessFile scrapes metadata and organizes a single local media file.
 func (p *Pipeline) ProcessFile(srcPath, mediaRoot, website, appointNumber, appointURL string) model.ProcessResult {
+	return p.ProcessFileCtx(context.Background(), srcPath, mediaRoot, website, appointNumber, appointURL)
+}
+
+// ProcessFileCtx scrapes metadata and organizes a single local media file with cancellation support.
+func (p *Pipeline) ProcessFileCtx(ctx context.Context, srcPath, mediaRoot, website, appointNumber, appointURL string) model.ProcessResult {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	p.http.SetContext(ctx)
+	if ctx.Err() != nil {
+		return model.ProcessResult{
+			Filepath: srcPath,
+			Filename: filepath.Base(srcPath),
+			Status:   "stopped",
+			Message:  "Stopped by user",
+		}
+	}
+
 	root := mediaRoot
 	if root == "" {
 		if p.cfg.Media.MediaPath != "" {
@@ -228,6 +258,16 @@ func (p *Pipeline) ProcessFile(srcPath, mediaRoot, website, appointNumber, appoi
 
 	p.log(fmt.Sprintf("[!] Processing [%s] -> number [%s] (site=%s)", filepath.Base(srcPath), number, site))
 	meta := p.router.Scrape(number, site, appointURL)
+
+	if ctx.Err() != nil {
+		return model.ProcessResult{
+			Filepath: srcPath,
+			Filename: filepath.Base(srcPath),
+			Number:   number,
+			Status:   "stopped",
+			Message:  "Stopped by user",
+		}
+	}
 
 	if meta.Website == "timeout" {
 		res := model.ProcessResult{
@@ -255,6 +295,8 @@ func (p *Pipeline) ProcessFile(srcPath, mediaRoot, website, appointNumber, appoi
 		return res
 	}
 
+	p.log(fmt.Sprintf("[+] Matched [%s] from %s: %s", meta.Number, meta.Source, meta.Title))
+
 	relFolder := parser.EscapePath(meta.RenderTemplate(p.cfg.NameRule.FolderName), p.cfg.Escape.Literals)
 	outputDir := filepath.Join(successRoot, filepath.FromSlash(relFolder))
 	_ = os.MkdirAll(outputDir, 0o755)
@@ -280,15 +322,26 @@ func (p *Pipeline) ProcessFile(srcPath, mediaRoot, website, appointNumber, appoi
 
 	if p.cfg.Common.MainMode == 1 {
 		if meta.Cover != "" {
-			if !p.downloadImage(meta.Cover, thumbPath) {
-				p.log("[-] Failed to download cover for " + number)
+			if err := p.downloadImageWithReferer(ctx, meta.Cover, thumbPath, meta.Website); err != nil {
+				if ctx.Err() != nil {
+					return model.ProcessResult{
+						Filepath: srcPath,
+						Filename: filepath.Base(srcPath),
+						Number:   number,
+						Status:   "stopped",
+						Message:  "Stopped by user",
+					}
+				}
+				p.log(fmt.Sprintf("[-] Failed to download cover for %s (source=%s, url=%s): %v", number, meta.Source, meta.Cover, err))
 				p.moveToFailed(srcPath, failedRoot)
+				metaCopy := meta
 				res := model.ProcessResult{
 					Filepath: srcPath,
 					Filename: filepath.Base(srcPath),
 					Number:   number,
 					Status:   "error",
-					Message:  "Cover download failed",
+					Metadata: &metaCopy,
+					Message:  "Cover download failed: " + err.Error(),
 				}
 				p.itemDone(res)
 				return res
@@ -303,7 +356,7 @@ func (p *Pipeline) ProcessFile(srcPath, mediaRoot, website, appointNumber, appoi
 			posterReady := false
 			if imagecut == 3 && meta.CoverSmall != "" {
 				tmpSmall := filepath.Join(outputDir, "cover_small.tmp.jpg")
-				if p.downloadImage(meta.CoverSmall, tmpSmall) {
+				if p.downloadImageWithReferer(ctx, meta.CoverSmall, tmpSmall, meta.Website) == nil {
 					if w, h, err := media.ImageDimensions(tmpSmall); err == nil && w > 0 {
 						ratio := float64(h) / float64(w)
 						if ratio >= 1.4 && ratio <= 1.6 {
@@ -360,7 +413,10 @@ func (p *Pipeline) ProcessFile(srcPath, mediaRoot, website, appointNumber, appoi
 			extraDir := filepath.Join(outputDir, folder)
 			_ = os.MkdirAll(extraDir, 0o755)
 			for idx, u := range meta.ExtraFanart {
-				p.downloadImage(u, filepath.Join(extraDir, fmt.Sprintf("fanart%d.jpg", idx+1)))
+				if ctx.Err() != nil {
+					break
+				}
+				_ = p.downloadImageWithReferer(ctx, u, filepath.Join(extraDir, fmt.Sprintf("fanart%d.jpg", idx+1)), meta.Website)
 			}
 		}
 
@@ -399,6 +455,16 @@ func (p *Pipeline) ProcessFile(srcPath, mediaRoot, website, appointNumber, appoi
 
 // ProcessDirectory scans mediaPath and processes every discovered movie.
 func (p *Pipeline) ProcessDirectory(mediaPath, website string) []model.ProcessResult {
+	return p.ProcessDirectoryCtx(context.Background(), mediaPath, website)
+}
+
+// ProcessDirectoryCtx scans mediaPath and processes every discovered movie until completion or ctx cancellation.
+func (p *Pipeline) ProcessDirectoryCtx(ctx context.Context, mediaPath, website string) []model.ProcessResult {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	p.http.SetContext(ctx)
+
 	root := strings.TrimSpace(mediaPath)
 	if root == "" {
 		root = strings.TrimSpace(p.cfg.Media.MediaPath)
@@ -417,7 +483,15 @@ func (p *Pipeline) ProcessDirectory(mediaPath, website string) []model.ProcessRe
 
 	results := make([]model.ProcessResult, 0, total)
 	for idx, movie := range movies {
-		res := p.ProcessFile(movie, root, website, "", "")
+		if ctx.Err() != nil {
+			p.log("[!] Scraping stopped by user.")
+			return results
+		}
+		res := p.ProcessFileCtx(ctx, movie, root, website, "", "")
+		if ctx.Err() != nil || res.Status == "stopped" {
+			p.log("[!] Scraping stopped by user.")
+			return results
+		}
 		results = append(results, res)
 		p.progress(idx+1, total)
 		if res.Status == "timeout" {
