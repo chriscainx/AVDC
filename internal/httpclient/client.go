@@ -359,29 +359,85 @@ func (c *Client) PostFormText(rawURL string, form url.Values, cookies map[string
 	return string(b), nil
 }
 
-// DownloadFile downloads a remote resource to dest atomically using a same-origin Referer.
+// sameOriginOrRootDomain returns true when two URLs share the same host or registrable 2-label suffix.
+func sameOriginOrRootDomain(a, b string) bool {
+	ua, errA := url.Parse(a)
+	ub, errB := url.Parse(b)
+	if errA != nil || errB != nil {
+		return false
+	}
+	ha := strings.ToLower(ua.Hostname())
+	hb := strings.ToLower(ub.Hostname())
+	if ha == "" || hb == "" {
+		return false
+	}
+	if ha == hb {
+		return true
+	}
+	pa := strings.Split(ha, ".")
+	pb := strings.Split(hb, ".")
+	if len(pa) >= 2 && len(pb) >= 2 {
+		return pa[len(pa)-1] == pb[len(pb)-1] && pa[len(pa)-2] == pb[len(pb)-2]
+	}
+	return false
+}
+
+func refererCandidates(rawURL, explicitReferer string) []string {
+	explicitRef := strings.TrimSpace(explicitReferer)
+	sameOrigin := ""
+	if u, err := url.Parse(rawURL); err == nil && u.Scheme != "" && u.Host != "" {
+		sameOrigin = u.Scheme + "://" + u.Host + "/"
+	}
+
+	var ordered []string
+	if explicitRef != "" && sameOriginOrRootDomain(rawURL, explicitRef) {
+		ordered = []string{explicitRef, sameOrigin, ""}
+	} else {
+		// Cross-origin CDN (e.g. jav321 -> imgs02.aventertainments.com):
+		// try same-origin and empty Referer first, then fall back to explicit Referer.
+		ordered = []string{sameOrigin, "", explicitRef}
+	}
+
+	seen := make(map[string]struct{}, len(ordered))
+	out := make([]string, 0, len(ordered))
+	for _, r := range ordered {
+		if _, dup := seen[r]; dup {
+			continue
+		}
+		seen[r] = struct{}{}
+		out = append(out, r)
+	}
+	return out
+}
+
+// DownloadFile downloads a remote resource to dest atomically using adaptive Referer headers.
 func (c *Client) DownloadFile(rawURL, dest string) error {
 	return c.DownloadFileWithReferer(rawURL, dest, "")
 }
 
-// DownloadFileWithReferer downloads a remote resource with Referer and image Accept headers.
-// Many target CDNs (e.g. JavBus, JavDB, DMM) return 403 Forbidden without a matching Referer.
+// DownloadFileWithReferer downloads a remote resource with adaptive Referer and image Accept headers.
+// It automatically adapts between same-site hotlink protection (e.g. JavBus) and cross-origin CDNs
+// that reject foreign Referers with HTTP 403 (e.g. imgs02.aventertainments.com).
 func (c *Client) DownloadFileWithReferer(rawURL, dest, referer string) error {
-	ref := strings.TrimSpace(referer)
-	if ref == "" {
-		if u, err := url.Parse(rawURL); err == nil && u.Scheme != "" && u.Host != "" {
-			ref = u.Scheme + "://" + u.Host + "/"
+	candidates := refererCandidates(rawURL, referer)
+	var resp *http.Response
+	var err error
+	for idx, ref := range candidates {
+		headers := map[string]string{
+			"Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
 		}
-	}
-	headers := map[string]string{
-		"Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
-	}
-	if ref != "" {
-		headers["Referer"] = ref
-	}
-	resp, err := c.Do(http.MethodGet, rawURL, nil, headers, nil)
-	if err != nil {
-		return err
+		if ref != "" {
+			headers["Referer"] = ref
+		}
+		resp, err = c.Do(http.MethodGet, rawURL, nil, headers, nil)
+		if err != nil {
+			return err
+		}
+		if (resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusUnauthorized) && idx+1 < len(candidates) {
+			resp.Body.Close()
+			continue
+		}
+		break
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 400 {

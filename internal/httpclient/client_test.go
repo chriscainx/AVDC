@@ -94,6 +94,29 @@ func TestDownloadFileWithRefererAndCancel(t *testing.T) {
 		t.Fatalf("expected same-origin Referer, got %q", gotRef)
 	}
 
+	// Cross-origin CDN rejecting foreign Referer (like jav321 -> aventertainments.com)
+	// should try same-origin Referer first and succeed without hitting 403.
+	var seenRefs []string
+	client.SetTransport(roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		ref := r.Header.Get("Referer")
+		seenRefs = append(seenRefs, ref)
+		if strings.Contains(ref, "jav321.com") {
+			return &http.Response{StatusCode: 403, Body: io.NopCloser(strings.NewReader("forbidden")), Header: make(http.Header)}, nil
+		}
+		if ref != "" {
+			// Simulate CDN that rejects even same-origin Referer and only accepts empty Referer
+			return &http.Response{StatusCode: 403, Body: io.NopCloser(strings.NewReader("forbidden")), Header: make(http.Header)}, nil
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("webpdata")), Header: make(http.Header)}, nil
+	}))
+	dest3 := filepath.Join(t.TempDir(), "cover3.webp")
+	if err := client.DownloadFileWithReferer("https://imgs02.aventertainments.com/new/bigcover/dvd1smbd-171.webp", dest3, "https://www.jav321.com/video/smbd171"); err != nil {
+		t.Fatalf("cross-origin fallback download failed: %v", err)
+	}
+	if len(seenRefs) != 2 || seenRefs[0] != "https://imgs02.aventertainments.com/" || seenRefs[1] != "" {
+		t.Fatalf("unexpected cross-origin Referer sequence: %v", seenRefs)
+	}
+
 	// Canceled context must abort immediately.
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-const Version = "5.0.3"
+const Version = "5.0.4"
 
 type CommonConfig struct {
 	MainMode            int    `json:"main_mode"`
