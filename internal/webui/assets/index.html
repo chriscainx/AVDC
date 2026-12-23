@@ -85,7 +85,13 @@
       color: var(--text);
       font-size: 13px;
     }
-    input:focus, select:focus { outline: none; border-color: var(--accent); }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+    input[type="checkbox"] { width: auto; accent-color: var(--accent); cursor: pointer; transform: scale(1.1); }
+    .check-grid { display: flex; flex-wrap: wrap; gap: 16px 24px; margin-top: 10px; }
+    .check-item { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--text); cursor: pointer; margin-bottom: 0; }
+    .hint { font-size: 11px; color: var(--muted); margin-top: 3px; }
+    .settings-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
+    .settings-header h1 { margin-bottom: 0; }
     .btn {
       background: #1e293b;
       border: 1px solid var(--border-hi);
@@ -147,7 +153,7 @@
 </head>
 <body>
   <aside>
-    <div class="brand">AVDC <span id="app-version">v5.0.2</span></div>
+    <div class="brand">AVDC <span id="app-version">v5.0.3</span></div>
     <button class="nav-btn active" data-page="scrape">刮削控制台</button>
     <button class="nav-btn" data-page="parse">番号预览</button>
     <button class="nav-btn" data-page="settings">系统设置</button>
@@ -224,32 +230,188 @@
 
     <!-- Settings Page -->
     <section id="page-settings" class="page">
-      <h1>系统设置 (config.ini)</h1>
+      <div class="settings-header">
+        <h1>系统设置 (config.ini)</h1>
+        <button id="btn-save-cfg-top" class="btn btn-primary">保存配置</button>
+      </div>
+
       <div class="card">
-        <h2>代理与 HTTP / TLS 后端</h2>
+        <h2>常规与输出目录 ([common] / [media])</h2>
         <div class="grid-2">
-          <div><label>代理类型</label><select id="cfg-proxy-type"><option value="system">system (跟随系统代理)</option><option value="http">http</option><option value="socks5">socks5</option><option value="direct">direct (强制直连)</option></select></div>
-          <div><label>代理地址</label><input id="cfg-proxy-addr" placeholder="127.0.0.1:7890" /></div>
-          <div><label>HTTP 后端</label><select id="cfg-http-backend"><option value="auto">auto (优先 curl_cffi)</option><option value="httpx">httpx</option><option value="curl_cffi">curl_cffi</option></select></div>
-          <div><label>TLS 指纹 (impersonate)</label><input id="cfg-http-impersonate" placeholder="chrome124" /></div>
-          <div><label>超时 (秒)</label><input id="cfg-proxy-timeout" type="number" min="1" max="120" /></div>
-          <div><label>重试次数</label><input id="cfg-proxy-retry" type="number" min="1" max="10" /></div>
+          <div>
+            <label>运行模式 (main_mode)</label>
+            <select id="cfg-common-main-mode">
+              <option value="1">1 - 刮削并整理 (下载图片、NFO 并移动文件)</option>
+              <option value="2">2 - 仅整理文件 (不下载图片和 NFO)</option>
+            </select>
+          </div>
+          <div>
+            <label>默认目标站点 (website)</label>
+            <select id="cfg-common-website">
+              <option value="all">all (自动按优先级回退)</option>
+              <option value="javbus">javbus</option>
+              <option value="javdb">javdb</option>
+              <option value="dmm">dmm</option>
+              <option value="mgstage">mgstage</option>
+              <option value="jav321">jav321</option>
+              <option value="avsox">avsox</option>
+              <option value="xcity">xcity</option>
+            </select>
+          </div>
+          <div>
+            <label>默认视频目录 (media_path)</label>
+            <input id="cfg-media-path" placeholder="F:\Downloads" />
+          </div>
+          <div>
+            <label>成功输出目录 (success_output_folder)</label>
+            <input id="cfg-common-success-folder" placeholder="JAV_output" />
+          </div>
+          <div>
+            <label>失败输出目录 (failed_output_folder)</label>
+            <input id="cfg-common-failed-folder" placeholder="failed" />
+          </div>
+        </div>
+        <div class="check-grid">
+          <label class="check-item"><input type="checkbox" id="cfg-common-failed-move" /> 刮削失败时移动文件 (failed_file_move)</label>
+          <label class="check-item"><input type="checkbox" id="cfg-common-soft-link" /> 使用软链接代替移动 (soft_link)</label>
+          <label class="check-item"><input type="checkbox" id="cfg-common-show-poster" /> 显示海报 (show_poster)</label>
         </div>
       </div>
 
       <div class="card">
-        <h2>分站请求限流间隔 (秒)</h2>
+        <h2>命名规则 ([Name_Rule])</h2>
+        <div class="grid-2">
+          <div>
+            <label>输出文件夹模板 (folder_name)</label>
+            <input id="cfg-name-folder" placeholder="actor/number-title-release 或 number" />
+            <div class="hint">可用变量：actor, number, title, studio, publisher, year, release, director, series</div>
+          </div>
+          <div>
+            <label>NFO 媒体标题模板 (naming_media)</label>
+            <input id="cfg-name-media" placeholder="number-title" />
+          </div>
+          <div>
+            <label>输出文件名模板 (naming_file)</label>
+            <input id="cfg-name-file" placeholder="number" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>文件下载与剧照 ([file_download] / [extrafanart])</h2>
+        <div class="check-grid" style="margin-top:0; margin-bottom:12px;">
+          <label class="check-item"><input type="checkbox" id="cfg-dl-nfo" /> 生成 NFO (nfo)</label>
+          <label class="check-item"><input type="checkbox" id="cfg-dl-poster" /> 下载/裁切 Poster (poster)</label>
+          <label class="check-item"><input type="checkbox" id="cfg-dl-fanart" /> 保存 Fanart (fanart)</label>
+          <label class="check-item"><input type="checkbox" id="cfg-dl-thumb" /> 保留 Thumb (thumb)</label>
+          <label class="check-item"><input type="checkbox" id="cfg-extra-dl" /> 下载 Extrafanart 剧照</label>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label>剧照子目录名 (extrafanart_folder)</label>
+            <input id="cfg-extra-folder" placeholder="extrafanart" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>水印与无码规则 ([mark] / [uncensored])</h2>
+        <div class="check-grid" style="margin-top:0; margin-bottom:12px;">
+          <label class="check-item"><input type="checkbox" id="cfg-mark-poster" /> Poster 加水印 (poster_mark)</label>
+          <label class="check-item"><input type="checkbox" id="cfg-mark-thumb" /> Thumb 加水印 (thumb_mark)</label>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label>水印类型 (mark_type，逗号分隔)</label>
+            <input id="cfg-mark-type" placeholder="SUB,LEAK,UNCENSORED" />
+          </div>
+          <div>
+            <label>水印位置 (mark_pos)</label>
+            <select id="cfg-mark-pos">
+              <option value="top_left">top_left (左上)</option>
+              <option value="top_right">top_right (右上)</option>
+              <option value="bottom_left">bottom_left (左下)</option>
+              <option value="bottom_right">bottom_right (右下)</option>
+            </select>
+          </div>
+          <div>
+            <label>水印大小 (mark_size，1-10)</label>
+            <input id="cfg-mark-size" type="number" min="1" max="10" />
+          </div>
+          <div>
+            <label>无码番号前缀 (uncensored_prefix，| 分隔)</label>
+            <input id="cfg-uncensored-prefix" placeholder="S2M|BT|LAF|SMD" />
+          </div>
+          <div>
+            <label>无码 Poster 裁切模式 (uncensored_poster)</label>
+            <select id="cfg-uncensored-poster">
+              <option value="0">0 - 优先使用原站小图，否则居中裁切</option>
+              <option value="1">1 - 强制从封面居中裁切</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>媒体扫描与排除过滤 ([media] / [escape])</h2>
+        <div class="grid-2">
+          <div>
+            <label>忽略扫描的目录 (escape.folders，逗号分隔)</label>
+            <input id="cfg-escape-folders" placeholder="failed,JAV_output,excluded" />
+          </div>
+          <div>
+            <label>路径转义字符 (escape.literals)</label>
+            <input id="cfg-escape-literals" placeholder="\()" />
+          </div>
+        </div>
+        <div style="margin-top:12px;">
+          <label>番号提取剔除词 (escape.string，逗号分隔)</label>
+          <textarea id="cfg-escape-string" rows="2" placeholder="1080p,720p,-HD,-FHD,..."></textarea>
+        </div>
+        <div style="margin-top:12px;">
+          <label>视频扩展名 (media.media_type，| 分隔)</label>
+          <input id="cfg-media-type" placeholder=".mp4|.mkv|.avi|..." />
+        </div>
+        <div style="margin-top:12px;">
+          <label>字幕扩展名 (media.sub_type，| 分隔)</label>
+          <input id="cfg-sub-type" placeholder=".srt|.ass|.ssa|..." />
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>代理与网络 ([proxy] / [http])</h2>
+        <div class="grid-2">
+          <div><label>代理类型 (proxy.type)</label><select id="cfg-proxy-type"><option value="system">system (跟随系统代理)</option><option value="http">http</option><option value="socks5">socks5</option><option value="direct">direct (强制直连)</option></select></div>
+          <div><label>自定义代理地址 (proxy.proxy)</label><input id="cfg-proxy-addr" placeholder="127.0.0.1:7890" /></div>
+          <div><label>超时秒数 (timeout)</label><input id="cfg-proxy-timeout" type="number" min="1" max="120" /></div>
+          <div><label>重试次数 (retry)</label><input id="cfg-proxy-retry" type="number" min="1" max="10" /></div>
+          <div><label>HTTP 后端 (http.backend)</label><select id="cfg-http-backend"><option value="native">native (Go 原生)</option><option value="auto">auto</option><option value="httpx">httpx</option><option value="curl_cffi">curl_cffi</option></select></div>
+          <div><label>TLS 指纹标记 (impersonate)</label><input id="cfg-http-impersonate" placeholder="chrome124" /></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>分站请求限流间隔 (秒) ([rate_limit])</h2>
         <div class="grid-2" id="rate-grid"></div>
       </div>
 
       <div class="card">
-        <h2>分站 Cookie 注入 (格式: k1=v1; k2=v2)</h2>
+        <h2>分站 Cookie 注入 (格式: k1=v1; k2=v2) ([cookies])</h2>
         <div class="grid-2" id="cookie-grid"></div>
       </div>
 
       <div class="card">
-        <h2>自定义镜像域名</h2>
+        <h2>自定义镜像域名 ([domains])</h2>
         <div class="grid-2" id="domain-grid"></div>
+      </div>
+
+      <div class="card">
+        <h2>日志、调试与更新 ([log] / [debug_mode] / [update])</h2>
+        <div class="check-grid" style="margin-top:0;">
+          <label class="check-item"><input type="checkbox" id="cfg-log-save" /> 保存运行日志 (save_log)</label>
+          <label class="check-item"><input type="checkbox" id="cfg-debug-switch" /> 开启调试模式 (debug_mode.switch)</label>
+          <label class="check-item"><input type="checkbox" id="cfg-update-check" /> 启动时检查更新 (update_check)</label>
+        </div>
       </div>
 
       <div class="row" style="justify-content:flex-end;">
@@ -305,17 +467,67 @@
     async function loadConfig() {
       const res = await fetch("/api/config");
       currentCfg = await res.json();
+
+      // Scrape & Parse console sync
       document.getElementById("scrape-path").value = currentCfg.media.media_path || "";
       document.getElementById("parse-path").value = currentCfg.media.media_path || "";
       document.getElementById("scrape-site").value = currentCfg.common.website || "all";
+
+      // [common]
+      document.getElementById("cfg-common-main-mode").value = String(currentCfg.common.main_mode || 1);
+      document.getElementById("cfg-common-website").value = currentCfg.common.website || "all";
+      document.getElementById("cfg-common-success-folder").value = currentCfg.common.success_output_folder || "JAV_output";
+      document.getElementById("cfg-common-failed-folder").value = currentCfg.common.failed_output_folder || "failed";
+      document.getElementById("cfg-common-failed-move").checked = !!currentCfg.common.failed_file_move;
+      document.getElementById("cfg-common-soft-link").checked = !!currentCfg.common.soft_link;
+      document.getElementById("cfg-common-show-poster").checked = !!currentCfg.common.show_poster;
+
+      // [Name_Rule]
+      document.getElementById("cfg-name-folder").value = currentCfg.name_rule.folder_name || "";
+      document.getElementById("cfg-name-media").value = currentCfg.name_rule.naming_media || "";
+      document.getElementById("cfg-name-file").value = currentCfg.name_rule.naming_file || "";
+
+      // [file_download] & [extrafanart]
+      document.getElementById("cfg-dl-nfo").checked = !!currentCfg.file_download.nfo;
+      document.getElementById("cfg-dl-poster").checked = !!currentCfg.file_download.poster;
+      document.getElementById("cfg-dl-fanart").checked = !!currentCfg.file_download.fanart;
+      document.getElementById("cfg-dl-thumb").checked = !!currentCfg.file_download.thumb;
+      document.getElementById("cfg-extra-dl").checked = !!currentCfg.extrafanart.extrafanart_download;
+      document.getElementById("cfg-extra-folder").value = currentCfg.extrafanart.extrafanart_folder || "extrafanart";
+
+      // [mark] & [uncensored]
+      document.getElementById("cfg-mark-poster").checked = !!currentCfg.mark.poster_mark;
+      document.getElementById("cfg-mark-thumb").checked = !!currentCfg.mark.thumb_mark;
+      document.getElementById("cfg-mark-type").value = currentCfg.mark.mark_type || "";
+      document.getElementById("cfg-mark-pos").value = currentCfg.mark.mark_pos || "top_left";
+      document.getElementById("cfg-mark-size").value = currentCfg.mark.mark_size || 3;
+      document.getElementById("cfg-uncensored-prefix").value = currentCfg.uncensored.uncensored_prefix || "";
+      document.getElementById("cfg-uncensored-poster").value = String(currentCfg.uncensored.uncensored_poster || 0);
+
+      // [media] & [escape]
+      document.getElementById("cfg-media-path").value = currentCfg.media.media_path || "";
+      document.getElementById("cfg-media-type").value = currentCfg.media.media_type || "";
+      document.getElementById("cfg-sub-type").value = currentCfg.media.sub_type || "";
+      document.getElementById("cfg-escape-folders").value = currentCfg.escape.folders || "";
+      document.getElementById("cfg-escape-literals").value = currentCfg.escape.literals || "";
+      document.getElementById("cfg-escape-string").value = currentCfg.escape.string || "";
+
+      // [proxy] & [http]
       document.getElementById("cfg-proxy-type").value = (!currentCfg.proxy.type || currentCfg.proxy.type === "no") ? "system" : currentCfg.proxy.type;
-      document.getElementById("cfg-proxy-addr").value = currentCfg.proxy.proxy;
-      document.getElementById("cfg-proxy-timeout").value = currentCfg.proxy.timeout;
-      document.getElementById("cfg-proxy-retry").value = currentCfg.proxy.retry;
-      document.getElementById("cfg-http-backend").value = currentCfg.http.backend;
-      document.getElementById("cfg-http-impersonate").value = currentCfg.http.impersonate;
-      document.getElementById("cfg-emby-url").value = currentCfg.emby.emby_url;
-      document.getElementById("cfg-emby-key").value = currentCfg.emby.api_key;
+      document.getElementById("cfg-proxy-addr").value = currentCfg.proxy.proxy || "";
+      document.getElementById("cfg-proxy-timeout").value = currentCfg.proxy.timeout || 10;
+      document.getElementById("cfg-proxy-retry").value = currentCfg.proxy.retry || 3;
+      document.getElementById("cfg-http-backend").value = currentCfg.http.backend || "native";
+      document.getElementById("cfg-http-impersonate").value = currentCfg.http.impersonate || "chrome124";
+
+      // [log] / [debug_mode] / [update]
+      document.getElementById("cfg-log-save").checked = !!currentCfg.log.save_log;
+      document.getElementById("cfg-debug-switch").checked = !!currentCfg.debug_mode.switch;
+      document.getElementById("cfg-update-check").checked = !!currentCfg.update.update_check;
+
+      // [emby]
+      document.getElementById("cfg-emby-url").value = currentCfg.emby.emby_url || "";
+      document.getElementById("cfg-emby-key").value = currentCfg.emby.api_key || "";
 
       document.getElementById("rate-grid").innerHTML = SITES_RATE.map(s =>
         `<div><label>${s}</label><input id="rate-${s}" type="number" step="0.5" min="0" value="${currentCfg.rate_limit[s] ?? 0.5}" /></div>`
@@ -328,18 +540,64 @@
       ).join("");
     }
 
-    document.getElementById("btn-save-cfg").addEventListener("click", async () => {
+    async function saveConfig() {
       if (!currentCfg) return;
-      currentCfg.media.media_path = document.getElementById("scrape-path").value.trim();
-      currentCfg.common.website = document.getElementById("scrape-site").value;
+      // [common]
+      currentCfg.common.main_mode = Number(document.getElementById("cfg-common-main-mode").value) || 1;
+      currentCfg.common.website = document.getElementById("cfg-common-website").value || "all";
+      currentCfg.common.success_output_folder = document.getElementById("cfg-common-success-folder").value.trim() || "JAV_output";
+      currentCfg.common.failed_output_folder = document.getElementById("cfg-common-failed-folder").value.trim() || "failed";
+      currentCfg.common.failed_file_move = document.getElementById("cfg-common-failed-move").checked;
+      currentCfg.common.soft_link = document.getElementById("cfg-common-soft-link").checked;
+      currentCfg.common.show_poster = document.getElementById("cfg-common-show-poster").checked;
+
+      // [Name_Rule]
+      currentCfg.name_rule.folder_name = document.getElementById("cfg-name-folder").value.trim() || "actor/number-title-release";
+      currentCfg.name_rule.naming_media = document.getElementById("cfg-name-media").value.trim() || "number-title";
+      currentCfg.name_rule.naming_file = document.getElementById("cfg-name-file").value.trim() || "number";
+
+      // [file_download] & [extrafanart]
+      currentCfg.file_download.nfo = document.getElementById("cfg-dl-nfo").checked;
+      currentCfg.file_download.poster = document.getElementById("cfg-dl-poster").checked;
+      currentCfg.file_download.fanart = document.getElementById("cfg-dl-fanart").checked;
+      currentCfg.file_download.thumb = document.getElementById("cfg-dl-thumb").checked;
+      currentCfg.extrafanart.extrafanart_download = document.getElementById("cfg-extra-dl").checked;
+      currentCfg.extrafanart.extrafanart_folder = document.getElementById("cfg-extra-folder").value.trim() || "extrafanart";
+
+      // [mark] & [uncensored]
+      currentCfg.mark.poster_mark = document.getElementById("cfg-mark-poster").checked;
+      currentCfg.mark.thumb_mark = document.getElementById("cfg-mark-thumb").checked;
+      currentCfg.mark.mark_type = document.getElementById("cfg-mark-type").value.trim();
+      currentCfg.mark.mark_pos = document.getElementById("cfg-mark-pos").value || "top_left";
+      currentCfg.mark.mark_size = Number(document.getElementById("cfg-mark-size").value) || 3;
+      currentCfg.uncensored.uncensored_prefix = document.getElementById("cfg-uncensored-prefix").value.trim();
+      currentCfg.uncensored.uncensored_poster = Number(document.getElementById("cfg-uncensored-poster").value) || 0;
+
+      // [media] & [escape]
+      currentCfg.media.media_path = document.getElementById("cfg-media-path").value.trim();
+      currentCfg.media.media_type = document.getElementById("cfg-media-type").value.trim();
+      currentCfg.media.sub_type = document.getElementById("cfg-sub-type").value.trim();
+      currentCfg.escape.folders = document.getElementById("cfg-escape-folders").value.trim();
+      currentCfg.escape.literals = document.getElementById("cfg-escape-literals").value.trim();
+      currentCfg.escape.string = document.getElementById("cfg-escape-string").value.trim();
+
+      // [proxy] & [http]
       currentCfg.proxy.type = document.getElementById("cfg-proxy-type").value;
       currentCfg.proxy.proxy = document.getElementById("cfg-proxy-addr").value.trim();
       currentCfg.proxy.timeout = Number(document.getElementById("cfg-proxy-timeout").value) || 10;
       currentCfg.proxy.retry = Number(document.getElementById("cfg-proxy-retry").value) || 3;
-      currentCfg.http.backend = document.getElementById("cfg-http-backend").value;
+      currentCfg.http.backend = document.getElementById("cfg-http-backend").value || "native";
       currentCfg.http.impersonate = document.getElementById("cfg-http-impersonate").value.trim() || "chrome124";
+
+      // [log] / [debug_mode] / [update]
+      currentCfg.log.save_log = document.getElementById("cfg-log-save").checked;
+      currentCfg.debug_mode.switch = document.getElementById("cfg-debug-switch").checked;
+      currentCfg.update.update_check = document.getElementById("cfg-update-check").checked;
+
+      // [emby]
       currentCfg.emby.emby_url = document.getElementById("cfg-emby-url").value.trim();
       currentCfg.emby.api_key = document.getElementById("cfg-emby-key").value.trim();
+
       SITES_RATE.forEach(s => { currentCfg.rate_limit[s] = Number(document.getElementById("rate-" + s).value) || 0; });
       SITES_COOKIE.forEach(s => { currentCfg.cookies[s] = document.getElementById("cookie-" + s).value.trim(); });
       SITES_DOMAIN.forEach(s => { currentCfg.domains[s] = document.getElementById("domain-" + s).value.trim(); });
@@ -349,9 +607,18 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(currentCfg),
       });
-      if (res.ok) toast("配置已保存到 config.ini");
-      else toast("保存失败");
-    });
+      if (res.ok) {
+        document.getElementById("scrape-path").value = currentCfg.media.media_path;
+        document.getElementById("parse-path").value = currentCfg.media.media_path;
+        document.getElementById("scrape-site").value = currentCfg.common.website;
+        toast("配置已保存到 config.ini");
+      } else {
+        toast("保存失败");
+      }
+    }
+
+    document.getElementById("btn-save-cfg").addEventListener("click", saveConfig);
+    document.getElementById("btn-save-cfg-top").addEventListener("click", saveConfig);
 
     document.getElementById("btn-parse").addEventListener("click", async () => {
       const path = document.getElementById("parse-path").value.trim();
