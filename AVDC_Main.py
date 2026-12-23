@@ -319,7 +319,7 @@ class AvdcMainWindow(QMainWindow, Ui_AVDV):
         self.Ui.stackedWidget.setCurrentIndex(4)
 
         def _task(w: WorkerThread) -> None:
-            with HttpClient(self.config.proxy) as http:
+            with HttpClient.from_config(self.config) as http:
                 emby = EmbyClient(self.config.emby, http)
                 matched = emby.sync_actor_folder("Actor", dry_run=dry_run)
                 verb = "Matched" if dry_run else "Uploaded"

@@ -59,7 +59,7 @@ class ScrapingPipeline:
     ) -> None:
         self.config = config
         self._owns_client = http_client is None
-        self.http = http_client or HttpClient(config.proxy)
+        self.http = http_client or HttpClient.from_config(config)
         self.router = ScraperRouter(self.http, config)
         self.assets_dir = Path(assets_dir)
         self.on_log = on_log or (lambda msg: None)

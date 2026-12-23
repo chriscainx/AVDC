@@ -83,7 +83,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "emby-sync":
-        with HttpClient(config.proxy) as http:
+        with HttpClient.from_config(config) as http:
             emby = EmbyClient(config.emby, http)
             matched = emby.sync_actor_folder(args.actor_dir, dry_run=args.dry_run)
             verb = "Would upload" if args.dry_run else "Uploaded"

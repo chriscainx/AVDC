@@ -9,6 +9,23 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 
+def parse_cookie_string(raw: str) -> dict[str, str]:
+    """Parse a browser-style `Cookie:` header string (`k1=v1; k2=v2`) into a dict."""
+    cookies: dict[str, str] = {}
+    if not raw:
+        return cookies
+    for part in raw.split(";"):
+        item = part.strip()
+        if not item or "=" not in item:
+            continue
+        key, value = item.split("=", 1)
+        key = key.strip()
+        value = value.strip()
+        if key:
+            cookies[key] = value
+    return cookies
+
+
 class CommonConfig(BaseModel):
     main_mode: int = 1  # 1 = scrape + organize, 2 = organize only
     failed_output_folder: str = "failed"
@@ -35,6 +52,50 @@ class ProxyConfig(BaseModel):
             # Use socks5h so DNS resolves through the proxy
             return f"socks5h://{addr}"
         return f"http://{addr}"
+
+
+class HttpBackendConfig(BaseModel):
+    backend: Literal["auto", "httpx", "curl_cffi"] = "auto"
+    impersonate: str = "chrome124"
+
+
+class RateLimitConfig(BaseModel):
+    default: float = Field(default=0.5, ge=0.0)
+    javdb: float = Field(default=3.0, ge=0.0)
+    javbus: float = Field(default=1.0, ge=0.0)
+    jav321: float = Field(default=0.5, ge=0.0)
+    dmm: float = Field(default=0.5, ge=0.0)
+    mgstage: float = Field(default=0.5, ge=0.0)
+    avsox: float = Field(default=1.0, ge=0.0)
+    xcity: float = Field(default=0.5, ge=0.0)
+
+    def interval_for(self, site: str | None) -> float:
+        if not site:
+            return self.default
+        return float(getattr(self, site.lower(), self.default))
+
+
+class CookieConfig(BaseModel):
+    javbus: str = ""
+    javdb: str = ""
+    dmm: str = "age_check_done=1"
+    mgstage: str = "adc=1"
+    jav321: str = ""
+    avsox: str = ""
+    xcity: str = ""
+
+    def for_site(self, site: str | None) -> dict[str, str]:
+        if not site:
+            return {}
+        raw = getattr(self, site.lower(), "")
+        return parse_cookie_string(raw)
+
+    def as_dict_map(self) -> dict[str, dict[str, str]]:
+        return {
+            site: parse_cookie_string(raw)
+            for site, raw in self.model_dump().items()
+            if raw.strip()
+        }
 
 
 class DomainConfig(BaseModel):
@@ -121,9 +182,19 @@ def _as_bool(val: str | bool | int) -> bool:
     return str(val).strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _as_float(val: str, default: float) -> float:
+    try:
+        return max(0.0, float(val))
+    except (TypeError, ValueError):
+        return default
+
+
 class AppConfig(BaseModel):
     common: CommonConfig = Field(default_factory=CommonConfig)
     proxy: ProxyConfig = Field(default_factory=ProxyConfig)
+    http: HttpBackendConfig = Field(default_factory=HttpBackendConfig)
+    rate_limit: RateLimitConfig = Field(default_factory=RateLimitConfig)
+    cookies: CookieConfig = Field(default_factory=CookieConfig)
     domains: DomainConfig = Field(default_factory=DomainConfig)
     name_rule: NameRuleConfig = Field(default_factory=NameRuleConfig)
     update_check: bool = False
@@ -142,7 +213,7 @@ class AppConfig(BaseModel):
         p = Path(path)
         if not p.exists():
             return cls()
-        cp = ConfigParser()
+        cp = ConfigParser(interpolation=None)
         cp.read(p, encoding="utf-8")
 
         def get(sec: str, key: str, default: str = "") -> str:
@@ -151,6 +222,10 @@ class AppConfig(BaseModel):
         raw_proxy_type = get("proxy", "type", "no").lower()
         if raw_proxy_type not in {"no", "http", "socks5"}:
             raw_proxy_type = "no"
+
+        raw_backend = get("http", "backend", "auto").lower()
+        if raw_backend not in {"auto", "httpx", "curl_cffi"}:
+            raw_backend = "auto"
 
         raw_mark_pos = get("mark", "mark_pos", "top_left")
         if raw_mark_pos not in {"top_left", "top_right", "bottom_right", "bottom_left"}:
@@ -171,6 +246,29 @@ class AppConfig(BaseModel):
                 proxy=get("proxy", "proxy", ""),
                 timeout=max(1, int(get("proxy", "timeout", "10") or "10")),
                 retry=max(1, int(get("proxy", "retry", "3") or "3")),
+            ),
+            http=HttpBackendConfig(
+                backend=raw_backend,  # type: ignore[arg-type]
+                impersonate=get("http", "impersonate", "chrome124") or "chrome124",
+            ),
+            rate_limit=RateLimitConfig(
+                default=_as_float(get("rate_limit", "default", "0.5"), 0.5),
+                javdb=_as_float(get("rate_limit", "javdb", "3.0"), 3.0),
+                javbus=_as_float(get("rate_limit", "javbus", "1.0"), 1.0),
+                jav321=_as_float(get("rate_limit", "jav321", "0.5"), 0.5),
+                dmm=_as_float(get("rate_limit", "dmm", "0.5"), 0.5),
+                mgstage=_as_float(get("rate_limit", "mgstage", "0.5"), 0.5),
+                avsox=_as_float(get("rate_limit", "avsox", "1.0"), 1.0),
+                xcity=_as_float(get("rate_limit", "xcity", "0.5"), 0.5),
+            ),
+            cookies=CookieConfig(
+                javbus=get("cookies", "javbus", ""),
+                javdb=get("cookies", "javdb", ""),
+                dmm=get("cookies", "dmm", "age_check_done=1"),
+                mgstage=get("cookies", "mgstage", "adc=1"),
+                jav321=get("cookies", "jav321", ""),
+                avsox=get("cookies", "avsox", ""),
+                xcity=get("cookies", "xcity", ""),
             ),
             domains=DomainConfig(
                 javbus=get("domains", "javbus", "https://www.javbus.com"),
@@ -232,7 +330,7 @@ class AppConfig(BaseModel):
         )
 
     def to_ini(self, path: str | Path) -> None:
-        cp = ConfigParser()
+        cp = ConfigParser(interpolation=None)
         cp["common"] = {
             "main_mode": str(self.common.main_mode),
             "failed_output_folder": self.common.failed_output_folder,
@@ -248,6 +346,12 @@ class AppConfig(BaseModel):
             "timeout": str(self.proxy.timeout),
             "retry": str(self.proxy.retry),
         }
+        cp["http"] = {
+            "backend": self.http.backend,
+            "impersonate": self.http.impersonate,
+        }
+        cp["rate_limit"] = {k: str(v) for k, v in self.rate_limit.model_dump().items()}
+        cp["cookies"] = self.cookies.model_dump()
         cp["domains"] = self.domains.model_dump()
         cp["Name_Rule"] = self.name_rule.model_dump()
         cp["update"] = {"update_check": "1" if self.update_check else "0"}
