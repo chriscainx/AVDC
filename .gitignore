@@ -1,9 +1,9 @@
-# Build outputs
-AVDC
-AVDC.exe
-avdc
-avdc.exe
-dist/
+# Root-level build outputs
+/AVDC
+/AVDC.exe
+/avdc
+/avdc.exe
+/dist/
 *.zip
 *.tar.gz
 
