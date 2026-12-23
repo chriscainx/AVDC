@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-const Version = "5.0.0"
+const Version = "5.0.1"
 
 type CommonConfig struct {
 	MainMode            int    `json:"main_mode"`
@@ -245,7 +245,7 @@ func DefaultConfig() *AppConfig {
 			Website:             "all",
 		},
 		Proxy: ProxyConfig{
-			Type:    "no",
+			Type:    "system",
 			Proxy:   "",
 			Timeout: 10,
 			Retry:   3,

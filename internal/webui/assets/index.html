@@ -227,7 +227,7 @@
       <div class="card">
         <h2>代理与 HTTP / TLS 后端</h2>
         <div class="grid-2">
-          <div><label>代理类型</label><select id="cfg-proxy-type"><option value="no">no</option><option value="http">http</option><option value="socks5">socks5</option></select></div>
+          <div><label>代理类型</label><select id="cfg-proxy-type"><option value="system">system (跟随系统代理)</option><option value="http">http</option><option value="socks5">socks5</option><option value="direct">direct (强制直连)</option></select></div>
           <div><label>代理地址</label><input id="cfg-proxy-addr" placeholder="127.0.0.1:7890" /></div>
           <div><label>HTTP 后端</label><select id="cfg-http-backend"><option value="auto">auto (优先 curl_cffi)</option><option value="httpx">httpx</option><option value="curl_cffi">curl_cffi</option></select></div>
           <div><label>TLS 指纹 (impersonate)</label><input id="cfg-http-impersonate" placeholder="chrome124" /></div>
@@ -307,7 +307,7 @@
       document.getElementById("scrape-path").value = currentCfg.media.media_path || "";
       document.getElementById("parse-path").value = currentCfg.media.media_path || "";
       document.getElementById("scrape-site").value = currentCfg.common.website || "all";
-      document.getElementById("cfg-proxy-type").value = currentCfg.proxy.type;
+      document.getElementById("cfg-proxy-type").value = (!currentCfg.proxy.type || currentCfg.proxy.type === "no") ? "system" : currentCfg.proxy.type;
       document.getElementById("cfg-proxy-addr").value = currentCfg.proxy.proxy;
       document.getElementById("cfg-proxy-timeout").value = currentCfg.proxy.timeout;
       document.getElementById("cfg-proxy-retry").value = currentCfg.proxy.retry;

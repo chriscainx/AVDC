@@ -85,19 +85,22 @@ func NewFromConfig(cfg *config.AppConfig) (*Client, error) {
 
 	proxyType := strings.ToLower(strings.TrimSpace(cfg.Proxy.Type))
 	proxyAddr := strings.TrimSpace(cfg.Proxy.Proxy)
-	if proxyAddr != "" && proxyType != "" && proxyType != "no" {
-		switch proxyType {
-		case "http", "https":
-			raw := proxyAddr
-			if !strings.Contains(raw, "://") {
-				raw = "http://" + raw
-			}
-			u, err := url.Parse(raw)
+	switch proxyType {
+	case "direct", "none", "off":
+		// Explicitly bypass system and environment proxies.
+		transport.Proxy = nil
+	case "http", "https":
+		if proxyAddr != "" {
+			u, err := url.Parse(normalizeProxyURL(proxyAddr, "http"))
 			if err != nil {
 				return nil, fmt.Errorf("invalid http proxy %q: %w", proxyAddr, err)
 			}
 			transport.Proxy = http.ProxyURL(u)
-		case "socks5", "socks5h":
+		} else {
+			transport.Proxy = systemProxyFunc
+		}
+	case "socks5", "socks5h":
+		if proxyAddr != "" {
 			addr := strings.TrimPrefix(strings.TrimPrefix(proxyAddr, "socks5://"), "socks5h://")
 			dialer, err := proxy.SOCKS5("tcp", addr, nil, proxy.Direct)
 			if err != nil {
@@ -106,7 +109,12 @@ func NewFromConfig(cfg *config.AppConfig) (*Client, error) {
 			transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
 				return dialer.Dial(network, address)
 			}
+		} else {
+			transport.Proxy = systemProxyFunc
 		}
+	default:
+		// "system", "", or legacy "no": automatically obey environment & OS system proxy settings.
+		transport.Proxy = systemProxyFunc
 	}
 
 	hostMap := make(map[string]string)
