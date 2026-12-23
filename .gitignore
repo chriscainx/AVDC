@@ -1,14 +1,21 @@
-__pycache__/
-*.py[cod]
-*$py.class
-*.egg-info/
+# Build outputs
+AVDC
+AVDC.exe
+avdc
+avdc.exe
 dist/
-build/
-.venv/
-venv/
-.pytest_cache/
-Log/
+*.zip
+*.tar.gz
+
+# Runtime & user data
 JAV_output/
 failed/
+Movie_moved/
 Actor/
+*.log
+
+# OS / Editor
 .DS_Store
+Thumbs.db
+.vscode/
+.idea/

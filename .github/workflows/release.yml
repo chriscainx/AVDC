@@ -1,7 +1,9 @@
-name: Build & Release AVDC
+name: Build & Release AVDC (Go)
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*"
   workflow_dispatch:
@@ -14,65 +16,47 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-go@v5
         with:
-          python-version: "3.12"
-      - name: Install package
+          go-version: "stable"
+      - name: Vet & Test
         run: |
-          python -m pip install --upgrade pip
-          pip install -e .
-      - name: Run unit & integration tests
-        run: |
-          python -W error::SyntaxWarning -m compileall -q avdc avdc_launcher.py AVDC_Main.py tests
-          python -W error::SyntaxWarning -m unittest discover -s tests -v
+          go vet ./...
+          go test -v -race ./...
 
   build:
     needs: test
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            artifact_name: AVDC-windows-x64
-            archive_ext: zip
-          - os: ubuntu-latest
-            artifact_name: AVDC-linux-x64
-            archive_ext: tar.gz
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-go@v5
         with:
-          python-version: "3.12"
-      - name: Install build dependencies (with curl_cffi TLS backend)
+          go-version: "stable"
+      - name: Build static Windows & Linux single-file binaries
         run: |
-          python -m pip install --upgrade pip
-          pip install ".[tls]" pyinstaller
-      - name: Build standalone bundle via PyInstaller
-        run: pyinstaller --clean --noconfirm avdc.spec
-      - name: Smoke test frozen executable
-        shell: bash
+          mkdir -p dist/windows/AVDC dist/linux/AVDC
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/windows/AVDC/AVDC.exe ./cmd/avdc
+          cp config.ini dist/windows/AVDC/config.ini
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/linux/AVDC/avdc ./cmd/avdc
+          cp config.ini dist/linux/AVDC/config.ini
+      - name: Smoke test Linux binary
         run: |
-          if [ "${{ runner.os }}" = "Windows" ]; then
-            ./dist/AVDC/AVDC.exe --version
-          else
-            ./dist/AVDC/AVDC --version
-          fi
-      - name: Package portable archive (Windows)
-        if: matrix.archive_ext == 'zip'
-        shell: pwsh
+          ./dist/linux/AVDC/avdc --version
+      - name: Package portable archives
         run: |
-          Compress-Archive -Path dist/AVDC -DestinationPath ${{ matrix.artifact_name }}.zip
-      - name: Package portable archive (macOS / Linux)
-        if: matrix.archive_ext == 'tar.gz'
-        shell: bash
-        run: |
-          tar -czf ${{ matrix.artifact_name }}.tar.gz -C dist AVDC
-      - name: Upload build artifact
+          (cd dist/windows && zip -r ../../AVDC-windows-x64.zip AVDC)
+          tar -czf AVDC-linux-x64.tar.gz -C dist/linux AVDC
+          ls -lh AVDC-windows-x64.zip AVDC-linux-x64.tar.gz
+      - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact_name }}
-          path: ${{ matrix.artifact_name }}.${{ matrix.archive_ext }}
+          name: AVDC-windows-x64
+          path: AVDC-windows-x64.zip
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AVDC-linux-x64
+          path: AVDC-linux-x64.tar.gz
 
   release:
     needs: build

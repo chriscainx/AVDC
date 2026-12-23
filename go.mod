@@ -1,0 +1,11 @@
+module github.com/chriscainx/AVDC
+
+go 1.27.5
+
+require (
+	github.com/PuerkitoBio/goquery v1.14.0
+	golang.org/x/image v0.49.0
+	golang.org/x/net v0.65.0
+)
+
+require github.com/andybalholm/cascadia v1.3.5 // indirect
