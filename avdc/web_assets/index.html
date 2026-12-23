@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AVDC v4.0 — 控制台</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #131f38;
+      --surface-2: #0b1222;
+      --border: #1e293b;
+      --border-hi: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+    }
+    aside {
+      width: 210px;
+      background: #111c33;
+      border-right: 1px solid var(--border);
+      padding: 20px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .brand {
+      font-size: 18px;
+      font-weight: 700;
+      color: #f8fafc;
+      padding: 0 10px 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .brand span { font-size: 11px; color: #60a5fa; font-weight: 600; }
+    .nav-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      text-align: left;
+      padding: 10px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      transition: background 0.15s, color 0.15s;
+    }
+    .nav-btn:hover { background: #1e293b; color: #f8fafc; }
+    .nav-btn.active { background: var(--accent-hover); color: #fff; font-weight: 600; }
+    main { flex: 1; padding: 24px 28px; overflow-y: auto; max-width: 1200px; }
+    h1 { font-size: 20px; margin-bottom: 16px; font-weight: 600; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .card h2 { font-size: 14px; color: #93c5fd; margin-bottom: 12px; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border-hi);
+      border-radius: 7px;
+      padding: 8px 10px;
+      color: var(--text);
+      font-size: 13px;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--accent); }
+    .btn {
+      background: #1e293b;
+      border: 1px solid var(--border-hi);
+      color: var(--text);
+      padding: 8px 16px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .btn:hover { background: #334155; }
+    .btn-primary { background: var(--accent-hover); border-color: var(--accent); color: #fff; font-weight: 600; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .progress-wrap { background: var(--border); border-radius: 8px; height: 10px; overflow: hidden; margin: 12px 0 6px; }
+    .progress-bar { background: var(--accent); height: 100%; width: 0%; transition: width 0.25s; }
+    .log-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      height: 260px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 500; }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: #1e293b;
+      color: #cbd5e1;
+      margin-right: 4px;
+    }
+    .pill.ok { background: rgba(34, 197, 94, 0.16); color: var(--ok); }
+    .pill.err { background: rgba(239, 68, 68, 0.16); color: var(--err); }
+    .pill.warn { background: rgba(245, 158, 11, 0.16); color: var(--warn); }
+    .page { display: none; }
+    .page.active { display: block; }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px;
+      background: #1e293b; border: 1px solid var(--accent);
+      color: #fff; padding: 10px 16px; border-radius: 8px;
+      font-size: 13px; display: none; z-index: 99;
+    }
+    @media (max-width: 720px) {
+      body { flex-direction: column; }
+      aside { width: 100%; flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--border); }
+      .brand { border-bottom: none; padding-bottom: 0; margin-bottom: 0; }
+    }
+  </style>
+</head>
+<body>
+  <aside>
+    <div class="brand">AVDC <span>v4.0</span></div>
+    <button class="nav-btn active" data-page="scrape">刮削控制台</button>
+    <button class="nav-btn" data-page="parse">番号预览</button>
+    <button class="nav-btn" data-page="settings">系统设置</button>
+    <button class="nav-btn" data-page="emby">Emby 头像</button>
+  </aside>
+
+  <main>
+    <!-- Scrape Page -->
+    <section id="page-scrape" class="page active">
+      <h1>刮削控制台</h1>
+      <div class="card">
+        <div class="row">
+          <div style="flex:1; min-width:240px;">
+            <label>视频目录</label>
+            <input id="scrape-path" placeholder="/path/to/movies" />
+          </div>
+          <div style="width:160px;">
+            <label>目标站点</label>
+            <select id="scrape-site">
+              <option value="all">all</option>
+              <option value="javbus">javbus</option>
+              <option value="javdb">javdb</option>
+              <option value="dmm">dmm</option>
+              <option value="mgstage">mgstage</option>
+              <option value="jav321">jav321</option>
+              <option value="avsox">avsox</option>
+              <option value="xcity">xcity</option>
+            </select>
+          </div>
+          <div style="align-self:flex-end;">
+            <button id="btn-start-scrape" class="btn btn-primary">开始刮削</button>
+          </div>
+        </div>
+        <div class="progress-wrap"><div id="progress-bar" class="progress-bar"></div></div>
+        <div style="font-size:12px; color:var(--muted);" id="progress-text">就绪</div>
+      </div>
+
+      <div class="card">
+        <h2>刮削结果</h2>
+        <table>
+          <thead><tr><th>番号</th><th>文件</th><th>状态</th><th>来源</th></tr></thead>
+          <tbody id="results-body"><tr><td colspan="4" style="color:var(--muted);">暂无记录</td></tr></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2>实时日志</h2>
+        <div id="log-box" class="log-box">等待任务启动...</div>
+      </div>
+    </section>
+
+    <!-- Parse Preview Page -->
+    <section id="page-parse" class="page">
+      <h1>番号提取预览 (Dry-Run)</h1>
+      <div class="card">
+        <div class="row">
+          <div style="flex:1; min-width:240px;">
+            <label>扫描目录或单个文件</label>
+            <input id="parse-path" placeholder="/path/to/movies" />
+          </div>
+          <div style="align-self:flex-end;">
+            <button id="btn-parse" class="btn btn-primary">扫描解析</button>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <table>
+          <thead><tr><th>提取番号</th><th>文件名</th><th>标签</th></tr></thead>
+          <tbody id="parse-body"><tr><td colspan="3" style="color:var(--muted);">输入路径后点击扫描解析</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Settings Page -->
+    <section id="page-settings" class="page">
+      <h1>系统设置 (config.ini)</h1>
+      <div class="card">
+        <h2>代理与 HTTP / TLS 后端</h2>
+        <div class="grid-2">
+          <div><label>代理类型</label><select id="cfg-proxy-type"><option value="no">no</option><option value="http">http</option><option value="socks5">socks5</option></select></div>
+          <div><label>代理地址</label><input id="cfg-proxy-addr" placeholder="127.0.0.1:7890" /></div>
+          <div><label>HTTP 后端</label><select id="cfg-http-backend"><option value="auto">auto (优先 curl_cffi)</option><option value="httpx">httpx</option><option value="curl_cffi">curl_cffi</option></select></div>
+          <div><label>TLS 指纹 (impersonate)</label><input id="cfg-http-impersonate" placeholder="chrome124" /></div>
+          <div><label>超时 (秒)</label><input id="cfg-proxy-timeout" type="number" min="1" max="120" /></div>
+          <div><label>重试次数</label><input id="cfg-proxy-retry" type="number" min="1" max="10" /></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>分站请求限流间隔 (秒)</h2>
+        <div class="grid-2" id="rate-grid"></div>
+      </div>
+
+      <div class="card">
+        <h2>分站 Cookie 注入 (格式: k1=v1; k2=v2)</h2>
+        <div class="grid-2" id="cookie-grid"></div>
+      </div>
+
+      <div class="card">
+        <h2>自定义镜像域名</h2>
+        <div class="grid-2" id="domain-grid"></div>
+      </div>
+
+      <div class="row" style="justify-content:flex-end;">
+        <button id="btn-save-cfg" class="btn btn-primary">保存配置</button>
+      </div>
+    </section>
+
+    <!-- Emby Page -->
+    <section id="page-emby" class="page">
+      <h1>Emby / Jellyfin 演员头像同步</h1>
+      <div class="card">
+        <div class="grid-2">
+          <div><label>服务器地址 (支持 http/https)</label><input id="cfg-emby-url" placeholder="http://localhost:8096" /></div>
+          <div><label>API Key</label><input id="cfg-emby-key" type="password" /></div>
+          <div><label>本地头像目录</label><input id="emby-actor-dir" value="Actor" /></div>
+        </div>
+        <div class="row" style="margin-top:14px;">
+          <button id="btn-emby-dry" class="btn">预览匹配 (Dry-Run)</button>
+          <button id="btn-emby-sync" class="btn btn-primary">开始上传</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>匹配结果</h2>
+        <div id="emby-result" class="log-box" style="height:180px;">暂无数据</div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let currentCfg = null;
+    const SITES_RATE = ["default", "javdb", "javbus", "jav321", "dmm", "mgstage", "avsox", "xcity"];
+    const SITES_COOKIE = ["javbus", "javdb", "dmm", "mgstage", "jav321", "avsox", "xcity"];
+    const SITES_DOMAIN = ["javbus", "javbus_us", "javdb", "jav321", "avsox", "mgstage", "dmm", "xcity"];
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      setTimeout(() => { el.style.display = "none"; }, 2600);
+    }
+
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("page-" + btn.dataset.page).classList.add("active");
+      });
+    });
+
+    async function loadConfig() {
+      const res = await fetch("/api/config");
+      currentCfg = await res.json();
+      document.getElementById("scrape-path").value = currentCfg.media.media_path || "";
+      document.getElementById("parse-path").value = currentCfg.media.media_path || "";
+      document.getElementById("scrape-site").value = currentCfg.common.website || "all";
+      document.getElementById("cfg-proxy-type").value = currentCfg.proxy.type;
+      document.getElementById("cfg-proxy-addr").value = currentCfg.proxy.proxy;
+      document.getElementById("cfg-proxy-timeout").value = currentCfg.proxy.timeout;
+      document.getElementById("cfg-proxy-retry").value = currentCfg.proxy.retry;
+      document.getElementById("cfg-http-backend").value = currentCfg.http.backend;
+      document.getElementById("cfg-http-impersonate").value = currentCfg.http.impersonate;
+      document.getElementById("cfg-emby-url").value = currentCfg.emby.emby_url;
+      document.getElementById("cfg-emby-key").value = currentCfg.emby.api_key;
+
+      document.getElementById("rate-grid").innerHTML = SITES_RATE.map(s =>
+        `<div><label>${s}</label><input id="rate-${s}" type="number" step="0.5" min="0" value="${currentCfg.rate_limit[s] ?? 0.5}" /></div>`
+      ).join("");
+      document.getElementById("cookie-grid").innerHTML = SITES_COOKIE.map(s =>
+        `<div><label>${s}</label><input id="cookie-${s}" value="${(currentCfg.cookies[s] || '').replace(/"/g, '&quot;')}" /></div>`
+      ).join("");
+      document.getElementById("domain-grid").innerHTML = SITES_DOMAIN.map(s =>
+        `<div><label>${s}</label><input id="domain-${s}" value="${currentCfg.domains[s] || ''}" /></div>`
+      ).join("");
+    }
+
+    document.getElementById("btn-save-cfg").addEventListener("click", async () => {
+      if (!currentCfg) return;
+      currentCfg.media.media_path = document.getElementById("scrape-path").value.trim();
+      currentCfg.common.website = document.getElementById("scrape-site").value;
+      currentCfg.proxy.type = document.getElementById("cfg-proxy-type").value;
+      currentCfg.proxy.proxy = document.getElementById("cfg-proxy-addr").value.trim();
+      currentCfg.proxy.timeout = Number(document.getElementById("cfg-proxy-timeout").value) || 10;
+      currentCfg.proxy.retry = Number(document.getElementById("cfg-proxy-retry").value) || 3;
+      currentCfg.http.backend = document.getElementById("cfg-http-backend").value;
+      currentCfg.http.impersonate = document.getElementById("cfg-http-impersonate").value.trim() || "chrome124";
+      currentCfg.emby.emby_url = document.getElementById("cfg-emby-url").value.trim();
+      currentCfg.emby.api_key = document.getElementById("cfg-emby-key").value.trim();
+      SITES_RATE.forEach(s => { currentCfg.rate_limit[s] = Number(document.getElementById("rate-" + s).value) || 0; });
+      SITES_COOKIE.forEach(s => { currentCfg.cookies[s] = document.getElementById("cookie-" + s).value.trim(); });
+      SITES_DOMAIN.forEach(s => { currentCfg.domains[s] = document.getElementById("domain-" + s).value.trim(); });
+
+      const res = await fetch("/api/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(currentCfg),
+      });
+      if (res.ok) toast("配置已保存到 config.ini");
+      else toast("保存失败");
+    });
+
+    document.getElementById("btn-parse").addEventListener("click", async () => {
+      const path = document.getElementById("parse-path").value.trim();
+      const res = await fetch("/api/parse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path }),
+      });
+      const data = await res.json();
+      const tbody = document.getElementById("parse-body");
+      if (!data.items || data.items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="3" style="color:var(--muted);">未发现匹配视频文件</td></tr>';
+        return;
+      }
+      tbody.innerHTML = data.items.map(it => {
+        const pills = [];
+        if (it.part) pills.push(`<span class="pill">${it.part}</span>`);
+        if (it.has_cn_sub) pills.push('<span class="pill ok">SUB</span>');
+        if (it.is_leak) pills.push('<span class="pill warn">LEAK</span>');
+        if (it.is_uncensored) pills.push('<span class="pill">UNCENSORED</span>');
+        return `<tr><td><strong>${it.number}</strong></td><td>${it.filename}</td><td>${pills.join("") || "-"}</td></tr>`;
+      }).join("");
+    });
+
+    async function pollStatus() {
+      const res = await fetch("/api/status");
+      const st = await res.json();
+      const pct = st.total > 0 ? Math.round((st.progress / st.total) * 100) : 0;
+      document.getElementById("progress-bar").style.width = pct + "%";
+      document.getElementById("progress-text").textContent = st.running
+        ? `运行中: ${st.progress}/${st.total} (${pct}%)`
+        : `空闲 (${st.progress}/${st.total})`;
+      document.getElementById("btn-start-scrape").disabled = st.running;
+      if (st.logs && st.logs.length) {
+        const lb = document.getElementById("log-box");
+        lb.textContent = st.logs.join("\n");
+        lb.scrollTop = lb.scrollHeight;
+      }
+      if (st.items && st.items.length) {
+        document.getElementById("results-body").innerHTML = st.items.map(it => {
+          const cls = it.status === "success" ? "ok" : "err";
+          return `<tr><td><strong>${it.number}</strong></td><td>${it.filename}</td><td><span class="pill ${cls}">${it.status}</span></td><td>${it.source || "-"}</td></tr>`;
+        }).join("");
+      }
+      if (st.running) setTimeout(pollStatus, 800);
+    }
+
+    document.getElementById("btn-start-scrape").addEventListener("click", async () => {
+      const path = document.getElementById("scrape-path").value.trim();
+      const site = document.getElementById("scrape-site").value;
+      const res = await fetch("/api/scrape/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path, site }),
+      });
+      if (res.ok) { toast("已开始刮削"); pollStatus(); }
+      else toast("已有任务在运行");
+    });
+
+    async function runEmby(dryRun) {
+      const actor_dir = document.getElementById("emby-actor-dir").value.trim() || "Actor";
+      const res = await fetch("/api/emby/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor_dir, dry_run: dryRun }),
+      });
+      const data = await res.json();
+      document.getElementById("emby-result").textContent =
+        data.items && data.items.length
+          ? data.items.map(x => `${x.actor} <- ${x.file}`).join("\n")
+          : "未匹配到可同步的演员头像";
+    }
+    document.getElementById("btn-emby-dry").addEventListener("click", () => runEmby(true));
+    document.getElementById("btn-emby-sync").addEventListener("click", () => runEmby(false));
+
+    loadConfig();
+    pollStatus();
+  </script>
+</body>
+</html>

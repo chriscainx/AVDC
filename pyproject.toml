@@ -36,3 +36,6 @@ avdc = "avdc.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["avdc*"]
+
+[tool.setuptools.package-data]
+avdc = ["web_assets/*.html"]

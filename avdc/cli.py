@@ -1,4 +1,4 @@
-"""Headless CLI entrypoint for AVDC v4.0."""
+"""Headless CLI & WebUI entrypoint for AVDC v4.0."""
 
 from __future__ import annotations
 
@@ -13,12 +13,13 @@ from avdc.image_ops import crop_poster_from_thumb, fix_poster_aspect
 from avdc.models import AppConfig
 from avdc.number_parser import discover_movies, parse_media_file
 from avdc.pipeline import ScrapingPipeline
+from avdc.webui import run_web_server
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="avdc",
-        description=f"AVDC v{__version__} — Japanese movie metadata scraper & organizer (CLI)",
+        description=f"AVDC v{__version__} — Japanese movie metadata scraper & organizer (CLI / WebUI)",
     )
     parser.add_argument("--version", action="version", version=f"avdc {__version__}")
     parser.add_argument("-c", "--config", default="config.ini", help="Path to config.ini (default: config.ini)")
@@ -48,12 +49,21 @@ def build_parser() -> argparse.ArgumentParser:
     p_emby.add_argument("--actor-dir", default="Actor", help="Local directory containing actor photos")
     p_emby.add_argument("--dry-run", action="store_true", help="List matched actors without uploading")
 
+    # web (modern zero-dependency WebUI)
+    p_web = sub.add_parser("web", help="Launch the built-in browser WebUI dashboard")
+    p_web.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1; use 0.0.0.0 for NAS/LAN)")
+    p_web.add_argument("--port", type=int, default=8080, help="Bind port (default: 8080)")
+
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+
+    if args.command == "web":
+        return run_web_server(host=args.host, port=args.port, config_path=args.config)
+
     config = AppConfig.from_ini(args.config)
 
     if args.command == "parse":
