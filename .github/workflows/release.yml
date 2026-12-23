@@ -35,9 +35,6 @@ jobs:
           - os: windows-latest
             artifact_name: AVDC-windows-x64
             archive_ext: zip
-          - os: macos-latest
-            artifact_name: AVDC-macos-arm64
-            archive_ext: tar.gz
           - os: ubuntu-latest
             artifact_name: AVDC-linux-x64
             archive_ext: tar.gz
