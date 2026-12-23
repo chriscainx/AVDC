@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "avdc"
+version = "4.0.0"
+description = "Modernized Japanese movie metadata scraper and media organizer for Kodi, Emby, Jellyfin, and Plex."
+readme = "README.md"
+license = { text = "GPL-3.0-or-later" }
+requires-python = ">=3.10"
+dependencies = [
+    "httpx[socks]>=0.23.0",
+    "lxml>=5.0.0",
+    "beautifulsoup4>=4.12.0",
+    "Pillow>=10.0.0",
+    "pydantic>=2.0.0",
+]
+
+[project.optional-dependencies]
+gui = [
+    "PySide6>=6.5.0",
+]
+gui-qt5 = [
+    "PyQt5>=5.15.0",
+]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[project.scripts]
+avdc = "avdc.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["avdc*"]
