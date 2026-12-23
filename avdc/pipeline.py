@@ -18,6 +18,7 @@ from avdc.image_ops import (
     is_valid_image,
 )
 from avdc.models import AppConfig, MovieMetadata
+from avdc.paths import resolve_asset_path
 from avdc.nfo import write_nfo_file
 from avdc.number_parser import discover_movies, escape_path, parse_media_file
 from avdc.scrapers.router import ScraperRouter
@@ -52,7 +53,7 @@ class ScrapingPipeline:
         config: AppConfig,
         http_client: HttpClient | None = None,
         *,
-        assets_dir: str | Path = "Img",
+        assets_dir: str | Path | None = None,
         on_log: LogCallback | None = None,
         on_progress: ProgressCallback | None = None,
         on_item_done: ItemCallback | None = None,
@@ -61,7 +62,7 @@ class ScrapingPipeline:
         self._owns_client = http_client is None
         self.http = http_client or HttpClient.from_config(config)
         self.router = ScraperRouter(self.http, config)
-        self.assets_dir = Path(assets_dir)
+        self.assets_dir = Path(assets_dir) if assets_dir is not None else resolve_asset_path("Img")
         self.on_log = on_log or (lambda msg: None)
         self.on_progress = on_progress or (lambda cur, total: None)
         self.on_item_done = on_item_done or (lambda res: None)

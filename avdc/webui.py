@@ -13,10 +13,11 @@ from avdc import __version__
 from avdc.emby import EmbyClient
 from avdc.http_client import HttpClient
 from avdc.models import AppConfig
+from avdc.paths import resolve_asset_path
 from avdc.number_parser import discover_movies, parse_media_file
 from avdc.pipeline import ProcessResult, ScrapingPipeline
 
-_INDEX_HTML = Path(__file__).parent / "web_assets" / "index.html"
+_INDEX_HTML = resolve_asset_path("avdc", "web_assets", "index.html")
 
 
 class WebUIState:

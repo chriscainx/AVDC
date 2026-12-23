@@ -1,0 +1,94 @@
+name: Build & Release AVDC
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install package
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+      - name: Run unit & integration tests
+        run: |
+          python -W error::SyntaxWarning -m compileall -q avdc avdc_launcher.py AVDC_Main.py tests
+          python -W error::SyntaxWarning -m unittest discover -s tests -v
+
+  build:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact_name: AVDC-windows-x64
+            archive_ext: zip
+          - os: macos-latest
+            artifact_name: AVDC-macos-arm64
+            archive_ext: tar.gz
+          - os: ubuntu-latest
+            artifact_name: AVDC-linux-x64
+            archive_ext: tar.gz
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install build dependencies (with curl_cffi TLS backend)
+        run: |
+          python -m pip install --upgrade pip
+          pip install ".[tls]" pyinstaller
+      - name: Build standalone bundle via PyInstaller
+        run: pyinstaller --clean --noconfirm avdc.spec
+      - name: Smoke test frozen executable
+        shell: bash
+        run: |
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            ./dist/AVDC/AVDC.exe --version
+          else
+            ./dist/AVDC/AVDC --version
+          fi
+      - name: Package portable archive (Windows)
+        if: matrix.archive_ext == 'zip'
+        shell: pwsh
+        run: |
+          Compress-Archive -Path dist/AVDC -DestinationPath ${{ matrix.artifact_name }}.zip
+      - name: Package portable archive (macOS / Linux)
+        if: matrix.archive_ext == 'tar.gz'
+        shell: bash
+        run: |
+          tar -czf ${{ matrix.artifact_name }}.tar.gz -C dist AVDC
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: ${{ matrix.artifact_name }}.${{ matrix.archive_ext }}
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release-assets/*
