@@ -119,4 +119,31 @@ func TestWebUIEndpoints(t *testing.T) {
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 for non-image file, got %d", rec.Code)
 	}
+
+	// 6. POST /api/proxy/test against a local test server
+	targetSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ok"))
+	}))
+	defer targetSrv.Close()
+
+	testPayload, _ := json.Marshal(map[string]any{
+		"type":       "direct",
+		"timeout":    5,
+		"target_url": targetSrv.URL,
+	})
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/proxy/test", bytes.NewReader(testPayload)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /api/proxy/test failed: code=%d body=%s", rec.Code, rec.Body.String())
+	}
+	var proxyResp struct {
+		OK             bool   `json:"ok"`
+		StatusCode     int    `json:"status_code"`
+		EffectiveProxy string `json:"effective_proxy"`
+		Error          string `json:"error"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &proxyResp); err != nil || !proxyResp.OK || proxyResp.StatusCode != 200 || proxyResp.EffectiveProxy != "direct" {
+		t.Fatalf("unexpected /api/proxy/test response: %+v err=%v", proxyResp, err)
+	}
 }

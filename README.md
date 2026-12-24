@@ -15,6 +15,13 @@ Modernized, pure-Go rewrite of [moyy996/AVDC](https://github.com/moyy996/AVDC) �
 1. Download `AVDC-windows-x64.zip` (or `AVDC-linux-x64.tar.gz`) from **Releases**.
 2. Extract and double-click `AVDC.exe` — your browser opens the WebUI automatically.
 
+### Synology DSM 7.2+ Package (`.spk`)
+1. Download `AVDC-dsm7-x86_64.spk` (for Intel/AMD models such as DS920+, DS923+, DS1522+) or `AVDC-dsm7-aarch64.spk` (for ARM64 models) from **Releases**.
+2. Open DSM **Package Center → Manual Install** and upload the `.spk` file.
+3. Grant the `avdc` package user read/write permission to your media folder (for personal `home` files, open **Control Panel → Shared Folder → `homes` → Edit → Permissions → System internal user → `avdc` → Read/Write**).
+4. Open **AVDC** from the DSM Main Menu (or visit `http://<NAS-IP>:18080`).
+5. **Proxy setup**: In WebUI **系统设置 → 代理与网络**, either select `http` / `socks5` with your LAN proxy address (e.g. `192.168.x.x:7890` or `127.0.0.1:7890`), or keep `system` to automatically inherit DSM Control Panel's system proxy (`/etc/proxy.conf`). Use the **测试代理连通性** button to verify before scraping.
+
 ### CLI Usage
 ```bash
 # Start WebUI (default when run with no arguments)

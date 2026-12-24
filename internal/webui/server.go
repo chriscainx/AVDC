@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/chriscainx/AVDC/internal/config"
 	"github.com/chriscainx/AVDC/internal/httpclient"
@@ -387,6 +388,97 @@ func NewHandler(state *State) http.Handler {
 		}
 		w.Header().Set("Cache-Control", "private, max-age=300")
 		http.ServeFile(w, r, imgPath)
+	})
+
+	mux.HandleFunc("/api/proxy/test", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+			return
+		}
+		var req struct {
+			Type      string `json:"type"`
+			Proxy     string `json:"proxy"`
+			Timeout   int    `json:"timeout"`
+			TargetURL string `json:"target_url"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+
+		cfg, err := state.LoadConfig()
+		if err != nil {
+			cfg = config.DefaultConfig()
+		}
+		if strings.TrimSpace(req.Type) != "" {
+			cfg.Proxy.Type = strings.TrimSpace(req.Type)
+		}
+		if req.Proxy != "" || strings.EqualFold(cfg.Proxy.Type, "http") || strings.EqualFold(cfg.Proxy.Type, "socks5") {
+			cfg.Proxy.Proxy = strings.TrimSpace(req.Proxy)
+		}
+		timeoutSec := req.Timeout
+		if timeoutSec <= 0 {
+			timeoutSec = cfg.Proxy.Timeout
+		}
+		if timeoutSec <= 0 || timeoutSec > 15 {
+			timeoutSec = 10
+		}
+		cfg.Proxy.Timeout = timeoutSec
+		cfg.Proxy.Retry = 1
+
+		target := strings.TrimSpace(req.TargetURL)
+		if target == "" {
+			target = strings.TrimSpace(cfg.Domains.JavBus)
+		}
+		if target == "" {
+			target = "https://www.javbus.com"
+		}
+		if !strings.HasPrefix(strings.ToLower(target), "http://") && !strings.HasPrefix(strings.ToLower(target), "https://") {
+			target = "https://" + target
+		}
+
+		effectiveProxy, proxyErr := httpclient.ResolveEffectiveProxy(cfg, target)
+		if proxyErr != nil {
+			writeJSON(w, http.StatusOK, map[string]any{
+				"ok":              false,
+				"target_url":      target,
+				"effective_proxy": effectiveProxy,
+				"error":           proxyErr.Error(),
+			})
+			return
+		}
+
+		client, err := httpclient.NewFromConfig(cfg)
+		if err != nil {
+			writeJSON(w, http.StatusOK, map[string]any{
+				"ok":              false,
+				"target_url":      target,
+				"effective_proxy": effectiveProxy,
+				"error":           err.Error(),
+			})
+			return
+		}
+
+		ctx, cancel := context.WithTimeout(r.Context(), time.Duration(timeoutSec)*time.Second)
+		defer cancel()
+		statusCode, latency, probeErr := client.Probe(ctx, target)
+		if probeErr != nil {
+			writeJSON(w, http.StatusOK, map[string]any{
+				"ok":              false,
+				"status_code":     statusCode,
+				"latency_ms":      latency.Milliseconds(),
+				"target_url":      target,
+				"effective_proxy": effectiveProxy,
+				"error":           probeErr.Error(),
+			})
+			return
+		}
+
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":              statusCode >= 200 && statusCode < 500,
+			"status_code":     statusCode,
+			"latency_ms":      latency.Milliseconds(),
+			"target_url":      target,
+			"effective_proxy": effectiveProxy,
+			"error":           "",
+		})
 	})
 
 	mux.HandleFunc("/api/emby/sync", func(w http.ResponseWriter, r *http.Request) {

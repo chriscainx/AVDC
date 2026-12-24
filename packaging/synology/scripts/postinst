@@ -1,0 +1,6 @@
+#!/bin/sh
+mkdir -p "${SYNOPKG_PKGVAR}"
+if [ ! -f "${SYNOPKG_PKGVAR}/config.ini" ] && [ -f "${SYNOPKG_PKGDEST}/etc/config.ini.default" ]; then
+    cp "${SYNOPKG_PKGDEST}/etc/config.ini.default" "${SYNOPKG_PKGVAR}/config.ini"
+fi
+exit 0

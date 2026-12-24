@@ -334,7 +334,7 @@
 </head>
 <body>
   <aside>
-    <div class="brand">AVDC <span id="app-version">v5.1.0</span></div>
+    <div class="brand">AVDC <span id="app-version">v5.2.0</span></div>
     <button class="nav-btn active" data-page="scrape">刮削控制台</button>
     <button class="nav-btn" data-page="library">媒体库浏览</button>
     <button class="nav-btn" data-page="parse">番号预览</button>
@@ -590,13 +590,28 @@
       <div class="card">
         <h2>代理与网络 ([proxy] / [http])</h2>
         <div class="grid-2">
-          <div><label>代理类型 (proxy.type)</label><select id="cfg-proxy-type"><option value="system">system (跟随系统代理)</option><option value="http">http</option><option value="socks5">socks5</option><option value="direct">direct (强制直连)</option></select></div>
-          <div><label>自定义代理地址 (proxy.proxy)</label><input id="cfg-proxy-addr" placeholder="127.0.0.1:7890" /></div>
+          <div><label>代理类型 (proxy.type)</label><select id="cfg-proxy-type"><option value="system">system (跟随系统代理 / 群晖 DSM 代理)</option><option value="http">http</option><option value="socks5">socks5</option><option value="direct">direct (强制直连)</option></select></div>
+          <div><label>自定义代理地址 (proxy.proxy)</label><input id="cfg-proxy-addr" placeholder="127.0.0.1:7890 或 192.168.x.x:7890" /></div>
           <div><label>超时秒数 (timeout)</label><input id="cfg-proxy-timeout" type="number" min="1" max="120" /></div>
           <div><label>重试次数 (retry)</label><input id="cfg-proxy-retry" type="number" min="1" max="10" /></div>
           <div><label>HTTP 后端 (http.backend)</label><select id="cfg-http-backend"><option value="native">native (Go 原生)</option><option value="auto">auto</option><option value="httpx">httpx</option><option value="curl_cffi">curl_cffi</option></select></div>
           <div><label>TLS 指纹标记 (impersonate)</label><input id="cfg-http-impersonate" placeholder="chrome124" /></div>
         </div>
+        <div class="row" style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border); align-items:flex-end;">
+          <div style="flex:1; min-width:220px;">
+            <label>连通性测试目标站点</label>
+            <select id="proxy-test-target">
+              <option value="https://www.javbus.com">JavBus (https://www.javbus.com)</option>
+              <option value="https://javdb.com">JavDB (https://javdb.com)</option>
+              <option value="https://www.jav321.com">Jav321 (https://www.jav321.com)</option>
+              <option value="https://www.dmm.co.jp">DMM (https://www.dmm.co.jp)</option>
+            </select>
+          </div>
+          <div>
+            <button id="btn-test-proxy" class="btn">测试代理连通性</button>
+          </div>
+        </div>
+        <div id="proxy-test-result" class="hint" style="margin-top:8px;">无需先保存配置，直接按当前表单里的代理设置测试连通性。</div>
       </div>
 
       <div class="card">
@@ -1146,6 +1161,41 @@
     }
     document.getElementById("btn-emby-dry").addEventListener("click", () => runEmby(true));
     document.getElementById("btn-emby-sync").addEventListener("click", () => runEmby(false));
+
+    document.getElementById("btn-test-proxy").addEventListener("click", async () => {
+      const btn = document.getElementById("btn-test-proxy");
+      const out = document.getElementById("proxy-test-result");
+      const type = document.getElementById("cfg-proxy-type").value;
+      const proxy = document.getElementById("cfg-proxy-addr").value.trim();
+      const timeout = parseInt(document.getElementById("cfg-proxy-timeout").value, 10) || 10;
+      const target_url = document.getElementById("proxy-test-target").value;
+      btn.disabled = true;
+      btn.textContent = "测试中...";
+      out.style.color = "var(--muted)";
+      out.textContent = `正在测试 ${target_url} ...`;
+      try {
+        const res = await fetch("/api/proxy/test", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type, proxy, timeout, target_url }),
+        });
+        const data = await res.json();
+        const proxyLabel = data.effective_proxy || "direct";
+        if (data.ok) {
+          out.style.color = "var(--ok)";
+          out.textContent = `连通成功：HTTP ${data.status_code} · 耗时 ${data.latency_ms}ms · 生效代理：${proxyLabel}`;
+        } else {
+          out.style.color = "var(--err)";
+          out.textContent = `连通失败（生效代理：${proxyLabel}）：${data.error || ("HTTP " + data.status_code)}`;
+        }
+      } catch (e) {
+        out.style.color = "var(--err)";
+        out.textContent = `测试请求异常：${e}`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "测试代理连通性";
+      }
+    });
 
     loadConfig();
     pollStatus();

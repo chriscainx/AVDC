@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/chriscainx/AVDC/internal/config"
 	"golang.org/x/net/http/httpproxy"
 )
 
@@ -205,4 +206,152 @@ func wildcardMatch(pattern, s string) bool {
 		pi++
 	}
 	return pi == len(pattern)
+}
+
+// resolveSynologyProxy parses Synology DSM's /etc/proxy.conf content and returns
+// the effective proxy URL for reqURL, or nil if disabled or bypassed.
+func resolveSynologyProxy(reqURL *url.URL, confContent string) (*url.URL, error) {
+	if reqURL == nil || strings.TrimSpace(confContent) == "" {
+		return nil, nil
+	}
+	kv := parseSynologyProxyConf(confContent)
+
+	enabled := parseTruthy(kv["proxy_enabled"]) || parseTruthy(kv["enable"])
+	if !enabled {
+		return nil, nil
+	}
+
+	bypassEnabled := parseTruthy(kv["bypass_enabled"]) || parseTruthy(kv["enable_bypass"])
+	if bypassEnabled {
+		bypassList := firstNonEmptyMap(kv, "bypass_list", "bypass")
+		if matchesProxyOverride(reqURL, "<local>;"+bypassList) {
+			return nil, nil
+		}
+	}
+
+	scheme := strings.ToLower(strings.TrimSpace(reqURL.Scheme))
+	useDiffHTTPS := parseTruthy(kv["adv_enabled"]) || parseTruthy(kv["enable_different_host"])
+
+	host := kv["http_host"]
+	port := kv["http_port"]
+	if scheme == "https" && useDiffHTTPS && kv["https_host"] != "" {
+		host = kv["https_host"]
+		port = kv["https_port"]
+	}
+	host = strings.TrimSpace(host)
+	port = strings.TrimSpace(port)
+	if host == "" {
+		return nil, nil
+	}
+
+	addr := host
+	if !strings.Contains(addr, "://") {
+		if port != "" && !strings.Contains(addr, ":") {
+			addr = net.JoinHostPort(addr, port)
+		}
+		addr = "http://" + addr
+	} else if port != "" {
+		if parsed, err := url.Parse(addr); err == nil && parsed.Port() == "" {
+			parsed.Host = net.JoinHostPort(parsed.Hostname(), port)
+			addr = parsed.String()
+		}
+	}
+
+	u, err := url.Parse(addr)
+	if err != nil {
+		return nil, err
+	}
+
+	authEnabled := parseTruthy(kv["auth_enabled"]) || parseTruthy(kv["enable_auth"])
+	if authEnabled {
+		user := firstNonEmptyMap(kv, "proxy_user", "username")
+		pass := firstNonEmptyMap(kv, "proxy_pwd", "password")
+		if user != "" {
+			u.User = url.UserPassword(user, pass)
+		}
+	}
+	return u, nil
+}
+
+func parseSynologyProxyConf(content string) map[string]string {
+	out := make(map[string]string)
+	for _, rawLine := range strings.Split(content, "\n") {
+		line := strings.TrimSpace(rawLine)
+		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";") {
+			continue
+		}
+		eq := strings.IndexByte(line, '=')
+		if eq <= 0 {
+			continue
+		}
+		k := strings.ToLower(strings.TrimSpace(line[:eq]))
+		v := strings.TrimSpace(line[eq+1:])
+		if len(v) >= 2 && ((v[0] == '"' && v[len(v)-1] == '"') || (v[0] == '\'' && v[len(v)-1] == '\'')) {
+			v = v[1 : len(v)-1]
+		}
+		out[k] = v
+	}
+	return out
+}
+
+func parseTruthy(v string) bool {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "yes", "true", "1", "on":
+		return true
+	default:
+		return false
+	}
+}
+
+func firstNonEmptyMap(m map[string]string, keys ...string) string {
+	for _, k := range keys {
+		if v := strings.TrimSpace(m[k]); v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// ResolveEffectiveProxy returns a human-readable description of the proxy that
+// would be used for targetURL under cfg (with credentials redacted).
+func ResolveEffectiveProxy(cfg *config.AppConfig, targetURL string) (string, error) {
+	if cfg == nil {
+		return "direct", nil
+	}
+	proxyType := strings.ToLower(strings.TrimSpace(cfg.Proxy.Type))
+	proxyAddr := strings.TrimSpace(cfg.Proxy.Proxy)
+
+	switch proxyType {
+	case "direct", "none", "off":
+		return "direct", nil
+	case "http", "https":
+		if proxyAddr != "" {
+			u, err := url.Parse(normalizeProxyURL(proxyAddr, "http"))
+			if err != nil {
+				return "", err
+			}
+			return u.Redacted(), nil
+		}
+	case "socks5", "socks5h":
+		if proxyAddr != "" {
+			u, err := url.Parse(normalizeProxyURL(proxyAddr, "socks5"))
+			if err != nil {
+				return "", err
+			}
+			return u.Redacted(), nil
+		}
+	}
+
+	req, err := http.NewRequest(http.MethodGet, targetURL, nil)
+	if err != nil {
+		return "", err
+	}
+	u, err := systemProxyFunc(req)
+	if err != nil {
+		return "", err
+	}
+	if u == nil {
+		return "direct (未检测到系统代理)", nil
+	}
+	return "system -> " + u.Redacted(), nil
 }

@@ -1,0 +1,85 @@
+#!/bin/sh
+
+PACKAGE="avdc"
+BIN="${SYNOPKG_PKGDEST}/bin/avdc"
+DEFAULT_CFG="${SYNOPKG_PKGDEST}/etc/config.ini.default"
+VAR_DIR="${SYNOPKG_PKGVAR}"
+CFG_FILE="${VAR_DIR}/config.ini"
+PID_FILE="${VAR_DIR}/avdc.pid"
+LOG_FILE="${VAR_DIR}/avdc.log"
+PORT="18080"
+
+is_running() {
+    if [ -f "${PID_FILE}" ]; then
+        PID=$(cat "${PID_FILE}" 2>/dev/null)
+        if [ -n "${PID}" ] && kill -0 "${PID}" 2>/dev/null; then
+            return 0
+        fi
+    fi
+    return 1
+}
+
+start_daemon() {
+    mkdir -p "${VAR_DIR}"
+    if [ ! -f "${CFG_FILE}" ] && [ -f "${DEFAULT_CFG}" ]; then
+        cp "${DEFAULT_CFG}" "${CFG_FILE}"
+    fi
+    if is_running; then
+        return 0
+    fi
+    nohup "${BIN}" web --host 0.0.0.0 --port "${PORT}" --no-browser --config "${CFG_FILE}" >> "${LOG_FILE}" 2>&1 &
+    PID=$!
+    echo "${PID}" > "${PID_FILE}"
+    sleep 1
+    if is_running; then
+        return 0
+    fi
+    rm -f "${PID_FILE}"
+    return 1
+}
+
+stop_daemon() {
+    if ! is_running; then
+        rm -f "${PID_FILE}"
+        return 0
+    fi
+    PID=$(cat "${PID_FILE}")
+    kill "${PID}" 2>/dev/null
+    COUNT=0
+    while [ "${COUNT}" -lt 15 ]; do
+        if ! kill -0 "${PID}" 2>/dev/null; then
+            rm -f "${PID_FILE}"
+            return 0
+        fi
+        sleep 1
+        COUNT=$((COUNT + 1))
+    done
+    kill -9 "${PID}" 2>/dev/null
+    rm -f "${PID_FILE}"
+    return 0
+}
+
+case "$1" in
+    start)
+        start_daemon
+        exit $?
+        ;;
+    stop)
+        stop_daemon
+        exit $?
+        ;;
+    status)
+        if is_running; then
+            exit 0
+        else
+            exit 3
+        fi
+        ;;
+    log)
+        echo "${LOG_FILE}"
+        exit 0
+        ;;
+    *)
+        exit 1
+        ;;
+esac

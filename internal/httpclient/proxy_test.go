@@ -184,3 +184,115 @@ func TestSystemProxyEnvAndClientModes(t *testing.T) {
 		t.Fatalf("expected socks5://127.0.0.1:7891, got %v", u)
 	}
 }
+
+func TestResolveSynologyProxy(t *testing.T) {
+	mustURL := func(raw string) *url.URL {
+		u, err := url.Parse(raw)
+		if err != nil {
+			t.Fatalf("url.Parse(%q): %v", raw, err)
+		}
+		return u
+	}
+
+	cases := []struct {
+		name   string
+		target string
+		conf   string
+		want   string
+	}{
+		{
+			name:   "disabled",
+			target: "https://www.javbus.com",
+			conf: `
+proxy_enabled="no"
+http_host="192.168.1.10"
+http_port="7890"
+`,
+			want: "",
+		},
+		{
+			name:   "enabled shared http/https proxy",
+			target: "https://www.javbus.com",
+			conf: `
+proxy_enabled="yes"
+http_host="192.168.1.10"
+http_port="7890"
+adv_enabled="no"
+`,
+			want: "http://192.168.1.10:7890",
+		},
+		{
+			name:   "enabled different https proxy",
+			target: "https://javdb.com",
+			conf: `
+proxy_enabled="yes"
+http_host="192.168.1.10"
+http_port="7890"
+adv_enabled="yes"
+https_host="192.168.1.20"
+https_port="8443"
+`,
+			want: "http://192.168.1.20:8443",
+		},
+		{
+			name:   "enabled with auth",
+			target: "https://www.jav321.com",
+			conf: `
+proxy_enabled="yes"
+http_host="127.0.0.1"
+http_port="7890"
+auth_enabled="yes"
+proxy_user="nasuser"
+proxy_pwd="s3cr3t!"
+`,
+			want: "http://nasuser:s3cr3t%21@127.0.0.1:7890",
+		},
+		{
+			name:   "bypass local and wildcard lan",
+			target: "http://192.168.1.50:8096/emby",
+			conf: `
+proxy_enabled="yes"
+http_host="127.0.0.1"
+http_port="7890"
+bypass_enabled="yes"
+bypass_list="192.168.*,*.local"
+`,
+			want: "",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := resolveSynologyProxy(mustURL(tc.target), tc.conf)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			gotStr := ""
+			if got != nil {
+				gotStr = got.String()
+			}
+			if gotStr != tc.want {
+				t.Fatalf("got %q, want %q", gotStr, tc.want)
+			}
+		})
+	}
+}
+
+func TestResolveEffectiveProxy(t *testing.T) {
+	cfg := config.DefaultConfig()
+	cfg.Proxy.Type = "http"
+	cfg.Proxy.Proxy = "http://user:secret@192.168.1.10:7890"
+	got, err := ResolveEffectiveProxy(cfg, "https://www.javbus.com")
+	if err != nil {
+		t.Fatalf("ResolveEffectiveProxy: %v", err)
+	}
+	if got != "http://user:xxxxx@192.168.1.10:7890" {
+		t.Fatalf("expected redacted proxy, got %q", got)
+	}
+
+	cfg.Proxy.Type = "direct"
+	got, err = ResolveEffectiveProxy(cfg, "https://www.javbus.com")
+	if err != nil || got != "direct" {
+		t.Fatalf("expected direct, got %q err=%v", got, err)
+	}
+}

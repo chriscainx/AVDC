@@ -34,11 +34,13 @@ jobs:
           go-version: "stable"
       - name: Build static Windows & Linux single-file binaries
         run: |
-          mkdir -p dist/windows/AVDC dist/linux/AVDC
+          mkdir -p dist/windows/AVDC dist/linux/AVDC dist/linux-arm64/AVDC
           CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/windows/AVDC/AVDC.exe ./cmd/avdc
           cp config.ini dist/windows/AVDC/config.ini
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/linux/AVDC/avdc ./cmd/avdc
           cp config.ini dist/linux/AVDC/config.ini
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/linux-arm64/AVDC/avdc ./cmd/avdc
+          cp config.ini dist/linux-arm64/AVDC/config.ini
       - name: Smoke test Linux binary
         run: |
           ./dist/linux/AVDC/avdc --version
@@ -47,6 +49,15 @@ jobs:
           (cd dist/windows && zip -r ../../AVDC-windows-x64.zip AVDC)
           tar -czf AVDC-linux-x64.tar.gz -C dist/linux AVDC
           ls -lh AVDC-windows-x64.zip AVDC-linux-x64.tar.gz
+      - name: Build Synology DSM 7.2+ SPK packages
+        run: |
+          VERSION="$(./dist/linux/AVDC/avdc --version | awk '{print $2}')"
+          chmod +x packaging/synology/build_spk.sh
+          ./packaging/synology/build_spk.sh "${VERSION}" x86_64 dist/linux/AVDC/avdc AVDC-dsm7-x86_64.spk
+          ./packaging/synology/build_spk.sh "${VERSION}" aarch64 dist/linux-arm64/AVDC/avdc AVDC-dsm7-aarch64.spk
+          ls -lh AVDC-dsm7-x86_64.spk AVDC-dsm7-aarch64.spk
+          tar -tf AVDC-dsm7-x86_64.spk
+          tar -xOf AVDC-dsm7-x86_64.spk ./INFO
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
@@ -57,6 +68,16 @@ jobs:
         with:
           name: AVDC-linux-x64
           path: AVDC-linux-x64.tar.gz
+      - name: Upload Synology DSM 7 x86_64 SPK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AVDC-dsm7-x86_64-spk
+          path: AVDC-dsm7-x86_64.spk
+      - name: Upload Synology DSM 7 aarch64 SPK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AVDC-dsm7-aarch64-spk
+          path: AVDC-dsm7-aarch64.spk
 
   release:
     needs: build

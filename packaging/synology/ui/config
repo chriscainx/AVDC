@@ -1,0 +1,14 @@
+{
+  ".url": {
+    "SYNO.SDS.AVDC": {
+      "type": "url",
+      "allUsers": true,
+      "title": "AVDC",
+      "desc": "AVDC 影片元数据刮削与整理",
+      "icon": "images/avdc_{0}.png",
+      "protocol": "http",
+      "port": "18080",
+      "url": "/"
+    }
+  }
+}
