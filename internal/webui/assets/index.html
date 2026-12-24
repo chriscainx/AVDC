@@ -92,6 +92,187 @@
     .hint { font-size: 11px; color: var(--muted); margin-top: 3px; }
     .settings-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
     .settings-header h1 { margin-bottom: 0; }
+    .live-preview {
+      display: grid;
+      grid-template-columns: 150px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    .live-poster {
+      width: 150px;
+      aspect-ratio: 2 / 3;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid var(--border-hi);
+      background: #020617;
+      cursor: pointer;
+    }
+    .live-meta-title { font-size: 16px; font-weight: 600; color: #f8fafc; margin-bottom: 6px; line-height: 1.4; }
+    .live-meta-sub { font-size: 12px; color: var(--muted); margin-bottom: 10px; display: flex; flex-wrap: wrap; gap: 10px; }
+    .mini-thumb { width: 34px; height: 48px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border); vertical-align: middle; margin-right: 8px; background: #020617; }
+    tr.clickable-row { cursor: pointer; transition: background 0.12s; }
+    tr.clickable-row:hover { background: #1e293b66; }
+    .poster-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 16px;
+    }
+    .poster-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+      display: flex;
+      flex-direction: column;
+    }
+    .poster-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--accent);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+    .poster-card-img-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 2 / 3;
+      background: #020617;
+      overflow: hidden;
+    }
+    .poster-card-img-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .poster-badge {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      background: rgba(15, 23, 42, 0.85);
+      color: #60a5fa;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      border: 1px solid rgba(59, 130, 246, 0.35);
+    }
+    .poster-card-body { padding: 10px; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+    .poster-card-title {
+      font-size: 12px;
+      color: #f1f5f9;
+      font-weight: 500;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      line-height: 1.35;
+    }
+    .poster-card-meta { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 900;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: var(--surface);
+      border: 1px solid var(--border-hi);
+      border-radius: 14px;
+      width: min(980px, 100%);
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+    .modal-hero {
+      position: relative;
+      padding: 22px;
+      background: linear-gradient(180deg, rgba(15,23,42,0.55) 0%, var(--surface) 100%);
+      border-bottom: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: 200px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    .modal-poster {
+      width: 200px;
+      aspect-ratio: 2 / 3;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid var(--border-hi);
+      background: #020617;
+      cursor: zoom-in;
+    }
+    .modal-close {
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border-hi);
+      color: #f8fafc;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+    }
+    .modal-body { padding: 18px 22px 24px; }
+    .meta-kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 16px; font-size: 12px; margin: 12px 0; }
+    .meta-kv span.k { color: var(--muted); margin-right: 6px; }
+    .tag-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .tag-chip { background: #1e293b; color: #cbd5e1; border: 1px solid var(--border-hi); padding: 2px 8px; border-radius: 999px; font-size: 11px; }
+    .tag-chip.actor { background: #172554; color: #93c5fd; border-color: #1d4ed8; }
+    .gallery-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .gallery-strip img {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      object-fit: cover;
+      border-radius: 7px;
+      border: 1px solid var(--border-hi);
+      cursor: zoom-in;
+      transition: transform 0.12s, border-color 0.12s;
+    }
+    .gallery-strip img:hover { transform: scale(1.02); border-color: var(--accent); }
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.92);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1100;
+      padding: 24px;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img { max-width: 92vw; max-height: 88vh; border-radius: 8px; object-fit: contain; }
+    .lb-btn {
+      position: fixed;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border-hi);
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+    }
+    .lb-close { top: 18px; right: 20px; }
+    .lb-prev { left: 20px; top: 50%; transform: translateY(-50%); }
+    .lb-next { right: 20px; top: 50%; transform: translateY(-50%); }
+    .lb-counter { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); font-size: 12px; color: #cbd5e1; background: rgba(15,23,42,0.8); padding: 4px 12px; border-radius: 999px; }
+    @media (max-width: 680px) {
+      .live-preview, .modal-hero { grid-template-columns: 1fr; }
+      .live-poster, .modal-poster { width: 160px; }
+    }
     .btn {
       background: #1e293b;
       border: 1px solid var(--border-hi);
@@ -153,8 +334,9 @@
 </head>
 <body>
   <aside>
-    <div class="brand">AVDC <span id="app-version">v5.0.4</span></div>
+    <div class="brand">AVDC <span id="app-version">v5.1.0</span></div>
     <button class="nav-btn active" data-page="scrape">刮削控制台</button>
+    <button class="nav-btn" data-page="library">媒体库浏览</button>
     <button class="nav-btn" data-page="parse">番号预览</button>
     <button class="nav-btn" data-page="settings">系统设置</button>
     <button class="nav-btn" data-page="emby">Emby 头像</button>
@@ -192,11 +374,16 @@
         <div style="font-size:12px; color:var(--muted);" id="progress-text">就绪</div>
       </div>
 
+      <div id="live-preview-card" class="card" style="display:none;">
+        <h2>当前刮削预览</h2>
+        <div id="live-preview-content" class="live-preview"></div>
+      </div>
+
       <div class="card">
-        <h2>刮削结果</h2>
+        <h2>刮削结果 (点击任意条目查看海报与元数据详情)</h2>
         <table>
-          <thead><tr><th>番号</th><th>文件</th><th>状态</th><th>来源</th></tr></thead>
-          <tbody id="results-body"><tr><td colspan="4" style="color:var(--muted);">暂无记录</td></tr></tbody>
+          <thead><tr><th>番号</th><th>文件</th><th>状态</th><th>来源</th><th>操作</th></tr></thead>
+          <tbody id="results-body"><tr><td colspan="5" style="color:var(--muted);">暂无记录</td></tr></tbody>
         </table>
       </div>
 
@@ -204,6 +391,28 @@
         <h2>实时日志</h2>
         <div id="log-box" class="log-box">等待任务启动...</div>
       </div>
+    </section>
+
+    <!-- Library Browser Page -->
+    <section id="page-library" class="page">
+      <h1>媒体库浏览 (已刮削元数据与海报)</h1>
+      <div class="card">
+        <div class="row">
+          <div style="flex:1; min-width:240px;">
+            <label>媒体库目录 (留空自动读取 输出目录)</label>
+            <input id="lib-path" placeholder="F:\Downloads\JAV_output" />
+          </div>
+          <div style="flex:1; min-width:200px;">
+            <label>实时筛选 (番号 / 标题 / 演员 / 标签 / 片商)</label>
+            <input id="lib-search" placeholder="输入关键词实时过滤..." />
+          </div>
+          <div style="align-self:flex-end;">
+            <button id="btn-lib-scan" class="btn btn-primary">扫描刷新</button>
+          </div>
+        </div>
+        <div style="font-size:12px; color:var(--muted); margin-top:10px;" id="lib-count">点击「扫描刷新」加载已刮削影片</div>
+      </div>
+      <div id="poster-grid" class="poster-grid"></div>
     </section>
 
     <!-- Parse Preview Page -->
@@ -440,10 +649,39 @@
     </section>
   </main>
 
+  <div id="detail-modal" class="modal-backdrop">
+    <div class="modal-box">
+      <div id="modal-hero" class="modal-hero"></div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="lightbox" class="lightbox">
+    <button id="lb-close" class="lb-btn lb-close">✕</button>
+    <button id="lb-prev" class="lb-btn lb-prev">‹</button>
+    <img id="lb-img" src="" alt="preview" />
+    <button id="lb-next" class="lb-btn lb-next">›</button>
+    <div id="lb-counter" class="lb-counter"></div>
+  </div>
+
   <div id="toast" class="toast"></div>
 
   <script>
     let currentCfg = null;
+    let lastStatusItems = [];
+    let libraryItems = [];
+    let libraryLoaded = false;
+    let lbImages = [];
+    let lbIndex = 0;
+
+    function escHTML(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+    function imgURL(p) {
+      return p ? "/api/media/image?path=" + encodeURIComponent(p) : "";
+    }
     const SITES_RATE = ["default", "javdb", "javbus", "jav321", "dmm", "mgstage", "avsox", "xcity"];
     const SITES_COOKIE = ["javbus", "javdb", "dmm", "mgstage", "jav321", "avsox", "xcity"];
     const SITES_DOMAIN = ["javbus", "javbus_us", "javdb", "jav321", "avsox", "mgstage", "dmm", "xcity"];
@@ -461,6 +699,9 @@
         document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
         btn.classList.add("active");
         document.getElementById("page-" + btn.dataset.page).classList.add("active");
+        if (btn.dataset.page === "library" && !libraryLoaded) {
+          loadLibrary();
+        }
       });
     });
 
@@ -665,13 +906,212 @@
         lb.scrollTop = lb.scrollHeight;
       }
       if (st.items && st.items.length) {
-        document.getElementById("results-body").innerHTML = st.items.map(it => {
+        lastStatusItems = st.items;
+        document.getElementById("results-body").innerHTML = st.items.map((it, idx) => {
           const cls = it.status === "success" ? "ok" : "err";
-          return `<tr><td><strong>${it.number}</strong></td><td>${it.filename}</td><td><span class="pill ${cls}">${it.status}</span></td><td>${it.source || "-"}</td></tr>`;
+          const thumb = it.poster_path || it.thumb_path;
+          const thumbHTML = thumb ? `<img class="mini-thumb" src="${imgURL(thumb)}" alt="" />` : "";
+          const actionHTML = it.status === "success" || it.title
+            ? `<button class="btn" style="padding:4px 10px; font-size:12px;" onclick="event.stopPropagation(); openDetail(lastStatusItems[${idx}])">查看详情</button>`
+            : `<span style="color:var(--muted); font-size:12px;">${escHTML(it.message || "-")}</span>`;
+          return `<tr class="clickable-row" onclick="openDetail(lastStatusItems[${idx}])">
+            <td>${thumbHTML}<strong>${escHTML(it.number)}</strong></td>
+            <td>${escHTML(it.filename)}</td>
+            <td><span class="pill ${cls}">${escHTML(it.status)}</span></td>
+            <td>${escHTML(it.source || "-")}</td>
+            <td>${actionHTML}</td>
+          </tr>`;
         }).join("");
+
+        // Live poster & metadata preview for latest scraped item
+        const latest = [...st.items].reverse().find(x => x.status === "success" || x.poster_path || x.thumb_path);
+        if (latest) renderLivePreview(latest);
       }
       if (st.running) setTimeout(pollStatus, 800);
     }
+
+    function renderLivePreview(it) {
+      const card = document.getElementById("live-preview-card");
+      const wrap = document.getElementById("live-preview-content");
+      card.style.display = "block";
+      const poster = it.poster_path || it.thumb_path;
+      const actors = (it.actors || []).map(a => `<span class="tag-chip actor">${escHTML(a)}</span>`).join("");
+      const tags = (it.tags || []).slice(0, 10).map(t => `<span class="tag-chip">${escHTML(t)}</span>`).join("");
+      wrap.innerHTML = `
+        <div>${poster ? `<img class="live-poster" src="${imgURL(poster)}" alt="" onclick="openLightbox([${JSON.stringify(poster)}], 0)" />` : `<div class="live-poster" style="display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px;">无海报</div>`}</div>
+        <div>
+          <div class="live-meta-title">[${escHTML(it.number)}] ${escHTML(it.title || it.filename)}</div>
+          <div class="live-meta-sub">
+            ${it.release ? `<span>发行: ${escHTML(it.release)}</span>` : ""}
+            ${it.studio ? `<span>片商: ${escHTML(it.studio)}</span>` : ""}
+            ${it.runtime ? `<span>时长: ${escHTML(it.runtime)} 分钟</span>` : ""}
+            ${it.source ? `<span>来源: ${escHTML(it.source)}</span>` : ""}
+          </div>
+          ${actors ? `<div class="tag-list">${actors}</div>` : ""}
+          ${tags ? `<div class="tag-list">${tags}</div>` : ""}
+          <div style="margin-top:12px;">
+            <button class="btn btn-primary" style="padding:6px 12px; font-size:12px;" id="btn-preview-detail">查看高清大图与完整元数据</button>
+          </div>
+        </div>
+      `;
+      document.getElementById("btn-preview-detail").onclick = () => openDetail(it);
+    }
+
+    async function loadLibrary() {
+      const path = document.getElementById("lib-path").value.trim();
+      const q = path ? ("?path=" + encodeURIComponent(path)) : "";
+      document.getElementById("lib-count").textContent = "正在扫描媒体库...";
+      const res = await fetch("/api/library" + q);
+      const data = await res.json();
+      libraryLoaded = true;
+      libraryItems = data.items || [];
+      if (!path && data.root) {
+        document.getElementById("lib-path").value = data.root;
+      }
+      renderLibrary();
+    }
+
+    function renderLibrary() {
+      const kw = (document.getElementById("lib-search").value || "").trim().toLowerCase();
+      const filtered = kw ? libraryItems.filter(it => {
+        const hay = [it.number, it.title, it.studio, it.series, ...(it.actors || []), ...(it.tags || [])].join(" ").toLowerCase();
+        return hay.includes(kw);
+      }) : libraryItems;
+
+      document.getElementById("lib-count").textContent = `共发现 ${libraryItems.length} 部已刮削影片` + (kw ? `，筛选匹配 ${filtered.length} 部` : "");
+      const grid = document.getElementById("poster-grid");
+      if (!filtered.length) {
+        grid.innerHTML = '<div class="card" style="grid-column:1/-1; color:var(--muted);">未发现已刮削的 NFO 影片（确认输出目录是否正确，或先执行一次刮削）</div>';
+        return;
+      }
+      grid.innerHTML = filtered.map((it) => {
+        const idx = libraryItems.indexOf(it);
+        const poster = it.poster_path || it.thumb_path || it.fanart_path;
+        const imgTag = poster
+          ? `<img loading="lazy" src="${imgURL(poster)}" alt="${escHTML(it.number)}" />`
+          : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px;">无海报</div>`;
+        const actorsStr = (it.actors || []).join(", ") || it.studio || "-";
+        return `<div class="poster-card" onclick="openDetail(libraryItems[${idx}])">
+          <div class="poster-card-img-wrap">
+            ${imgTag}
+            <div class="poster-badge">${escHTML(it.number)}</div>
+          </div>
+          <div class="poster-card-body">
+            <div class="poster-card-title">${escHTML(it.title)}</div>
+            <div class="poster-card-meta">${escHTML(actorsStr)}</div>
+            <div class="poster-card-meta">${escHTML(it.release || it.year || "")}</div>
+          </div>
+        </div>`;
+      }).join("");
+    }
+
+    document.getElementById("btn-lib-scan").addEventListener("click", loadLibrary);
+    document.getElementById("lib-search").addEventListener("input", renderLibrary);
+
+    function openDetail(it) {
+      if (!it) return;
+      const poster = it.poster_path || it.thumb_path || "";
+      const fanart = it.fanart_path || it.thumb_path || "";
+      const extras = it.extrafanart || [];
+      const allImgs = [poster, fanart, ...extras].filter((v, i, arr) => v && arr.indexOf(v) === i);
+
+      const hero = document.getElementById("modal-hero");
+      const body = document.getElementById("modal-body");
+
+      const posterHTML = poster
+        ? `<img class="modal-poster" src="${imgURL(poster)}" alt="" onclick="openLightbox(${escHTML(JSON.stringify(allImgs))}, 0)" />`
+        : `<div class="modal-poster" style="display:flex;align-items:center;justify-content:center;color:var(--muted);">无海报</div>`;
+
+      const actorsHTML = (it.actors || []).map(a => `<span class="tag-chip actor">${escHTML(a)}</span>`).join("");
+      const tagsHTML = (it.tags || []).map(t => `<span class="tag-chip">${escHTML(t)}</span>`).join("");
+      const dirPath = it.dir || it.output_dir || "";
+
+      hero.innerHTML = `
+        <button class="modal-close" onclick="closeDetail()">✕</button>
+        <div>${posterHTML}</div>
+        <div style="padding-right:34px;">
+          <div style="font-size:12px; color:#60a5fa; font-weight:700; margin-bottom:4px;">${escHTML(it.number)}${it.source ? " · " + escHTML(it.source) : ""}</div>
+          <div style="font-size:18px; font-weight:600; color:#f8fafc; line-height:1.4;">${escHTML(it.title || it.filename || it.number)}</div>
+          <div class="meta-kv">
+            ${it.release ? `<div><span class="k">发行日期:</span>${escHTML(it.release)}</div>` : ""}
+            ${it.runtime ? `<div><span class="k">时长:</span>${escHTML(it.runtime)} 分钟</div>` : ""}
+            ${it.rating ? `<div><span class="k">评分:</span>${escHTML(it.rating)}</div>` : ""}
+            ${it.studio ? `<div><span class="k">片商:</span>${escHTML(it.studio)}</div>` : ""}
+            ${it.publisher ? `<div><span class="k">发行商:</span>${escHTML(it.publisher)}</div>` : ""}
+            ${it.series ? `<div><span class="k">系列:</span>${escHTML(it.series)}</div>` : ""}
+            ${it.director ? `<div><span class="k">导演:</span>${escHTML(it.director)}</div>` : ""}
+          </div>
+          ${actorsHTML ? `<div style="margin-top:8px;"><span style="font-size:12px;color:var(--muted);">演员</span><div class="tag-list">${actorsHTML}</div></div>` : ""}
+          ${tagsHTML ? `<div style="margin-top:10px;"><span style="font-size:12px;color:var(--muted);">标签</span><div class="tag-list">${tagsHTML}</div></div>` : ""}
+        </div>
+      `;
+
+      let galleryHTML = "";
+      const galleryPaths = [fanart, ...extras].filter((v, i, arr) => v && arr.indexOf(v) === i);
+      if (galleryPaths.length) {
+        galleryHTML = `<div style="margin-top:16px;">
+          <div style="font-size:13px; color:#93c5fd; font-weight:600;">封面大图与剧照 (${galleryPaths.length} 张，点击放大)</div>
+          <div class="gallery-strip">
+            ${galleryPaths.map(p => {
+              const gIdx = allImgs.indexOf(p);
+              return `<img loading="lazy" src="${imgURL(p)}" alt="" onclick="openLightbox(${escHTML(JSON.stringify(allImgs))}, ${gIdx >= 0 ? gIdx : 0})" />`;
+            }).join("")}
+          </div>
+        </div>`;
+      }
+
+      body.innerHTML = `
+        ${it.plot ? `<div style="margin-bottom:14px;"><div style="font-size:13px; color:#93c5fd; font-weight:600; margin-bottom:6px;">简介</div><div style="font-size:13px; color:#cbd5e1; line-height:1.6;">${escHTML(it.plot)}</div></div>` : ""}
+        <div class="row" style="justify-content:space-between; font-size:12px; color:var(--muted);">
+          <div style="word-break:break-all;">本地目录：${escHTML(dirPath || "-")}</div>
+          <div class="row">
+            ${dirPath ? `<button class="btn" style="padding:5px 10px; font-size:12px;" onclick="navigator.clipboard?.writeText(${escHTML(JSON.stringify(dirPath))}); toast('已复制目录路径')">复制路径</button>` : ""}
+            ${it.website && it.website.startsWith("http") ? `<a class="btn" style="padding:5px 10px; font-size:12px; text-decoration:none;" href="${escHTML(it.website)}" target="_blank" rel="noopener">打开原站页面</a>` : ""}
+          </div>
+        </div>
+        ${galleryHTML}
+      `;
+      document.getElementById("detail-modal").classList.add("open");
+    }
+
+    function closeDetail() {
+      document.getElementById("detail-modal").classList.remove("open");
+    }
+    document.getElementById("detail-modal").addEventListener("click", (e) => {
+      if (e.target.id === "detail-modal") closeDetail();
+    });
+
+    function openLightbox(images, idx) {
+      lbImages = images || [];
+      if (!lbImages.length) return;
+      lbIndex = Math.max(0, Math.min(idx || 0, lbImages.length - 1));
+      updateLightbox();
+      document.getElementById("lightbox").classList.add("open");
+    }
+    function updateLightbox() {
+      document.getElementById("lb-img").src = imgURL(lbImages[lbIndex]);
+      document.getElementById("lb-counter").textContent = `${lbIndex + 1} / ${lbImages.length}`;
+      const multi = lbImages.length > 1;
+      document.getElementById("lb-prev").style.display = multi ? "block" : "none";
+      document.getElementById("lb-next").style.display = multi ? "block" : "none";
+    }
+    function closeLightbox() {
+      document.getElementById("lightbox").classList.remove("open");
+    }
+    document.getElementById("lb-close").addEventListener("click", closeLightbox);
+    document.getElementById("lb-prev").addEventListener("click", () => { lbIndex = (lbIndex - 1 + lbImages.length) % lbImages.length; updateLightbox(); });
+    document.getElementById("lb-next").addEventListener("click", () => { lbIndex = (lbIndex + 1) % lbImages.length; updateLightbox(); });
+    document.getElementById("lightbox").addEventListener("click", (e) => { if (e.target.id === "lightbox") closeLightbox(); });
+    document.addEventListener("keydown", (e) => {
+      const lbOpen = document.getElementById("lightbox").classList.contains("open");
+      if (lbOpen) {
+        if (e.key === "Escape") closeLightbox();
+        else if (e.key === "ArrowLeft" && lbImages.length > 1) { lbIndex = (lbIndex - 1 + lbImages.length) % lbImages.length; updateLightbox(); }
+        else if (e.key === "ArrowRight" && lbImages.length > 1) { lbIndex = (lbIndex + 1) % lbImages.length; updateLightbox(); }
+      } else if (e.key === "Escape" && document.getElementById("detail-modal").classList.contains("open")) {
+        closeDetail();
+      }
+    });
 
     document.getElementById("btn-start-scrape").addEventListener("click", async () => {
       const path = document.getElementById("scrape-path").value.trim();

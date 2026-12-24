@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -63,5 +65,58 @@ func TestWebUIEndpoints(t *testing.T) {
 	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/scrape/stop", nil))
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("expected 409 when stopping idle scrape, got %d", rec.Code)
+	}
+
+	// 5. GET /api/library and /api/media/image
+	libRoot := filepath.Join(t.TempDir(), "JAV_output")
+	movieDir := filepath.Join(libRoot, "ALDN-311")
+	extraDir := filepath.Join(movieDir, "extrafanart")
+	_ = os.MkdirAll(extraDir, 0o755)
+	nfoXML := `<?xml version="1.0" encoding="UTF-8"?>
+<movie>
+  <title>ALDN-311 Test Title</title>
+  <num>ALDN-311</num>
+  <studio>TestStudio</studio>
+  <release>2024-05-11</release>
+  <actor><name>Actor A</name></actor>
+  <tag>Drama</tag>
+  <poster>ALDN-311-poster.jpg</poster>
+  <fanart>ALDN-311-fanart.jpg</fanart>
+</movie>`
+	_ = os.WriteFile(filepath.Join(movieDir, "ALDN-311.nfo"), []byte(nfoXML), 0o644)
+	posterFile := filepath.Join(movieDir, "ALDN-311-poster.jpg")
+	_ = os.WriteFile(posterFile, []byte("fakejpg"), 0o644)
+	_ = os.WriteFile(filepath.Join(movieDir, "ALDN-311-fanart.jpg"), []byte("fakejpg"), 0o644)
+	_ = os.WriteFile(filepath.Join(extraDir, "fanart1.jpg"), []byte("fakejpg"), 0o644)
+
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/library?path="+url.QueryEscape(libRoot), nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/library failed: code=%d", rec.Code)
+	}
+	var libResp struct {
+		Root  string        `json:"root"`
+		Items []LibraryItem `json:"items"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &libResp); err != nil || len(libResp.Items) != 1 {
+		t.Fatalf("unexpected /api/library response: %s err=%v", rec.Body.String(), err)
+	}
+	it := libResp.Items[0]
+	if it.Number != "ALDN-311" || len(it.Actors) != 1 || len(it.ExtraFanart) != 1 || it.PosterPath != posterFile {
+		t.Fatalf("unexpected library item: %+v", it)
+	}
+
+	// Valid image serves 200
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/media/image?path="+url.QueryEscape(posterFile), nil))
+	if rec.Code != http.StatusOK || rec.Body.String() != "fakejpg" {
+		t.Fatalf("GET /api/media/image failed: code=%d body=%q", rec.Code, rec.Body.String())
+	}
+
+	// Non-image extension rejected with 400
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/media/image?path="+url.QueryEscape(cfgPath), nil))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for non-image file, got %d", rec.Code)
 	}
 }

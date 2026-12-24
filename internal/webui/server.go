@@ -24,11 +24,28 @@ import (
 var indexHTML []byte
 
 type StatusItem struct {
-	Number   string `json:"number"`
-	Filename string `json:"filename"`
-	Status   string `json:"status"`
-	Source   string `json:"source"`
-	Message  string `json:"message"`
+	Number      string   `json:"number"`
+	Filename    string   `json:"filename"`
+	Status      string   `json:"status"`
+	Source      string   `json:"source"`
+	Message     string   `json:"message"`
+	Title       string   `json:"title,omitempty"`
+	Release     string   `json:"release,omitempty"`
+	Runtime     string   `json:"runtime,omitempty"`
+	Studio      string   `json:"studio,omitempty"`
+	Publisher   string   `json:"publisher,omitempty"`
+	Director    string   `json:"director,omitempty"`
+	Series      string   `json:"series,omitempty"`
+	Rating      string   `json:"rating,omitempty"`
+	Plot        string   `json:"plot,omitempty"`
+	Website     string   `json:"website,omitempty"`
+	Actors      []string `json:"actors,omitempty"`
+	Tags        []string `json:"tags,omitempty"`
+	OutputDir   string   `json:"output_dir,omitempty"`
+	PosterPath  string   `json:"poster_path,omitempty"`
+	FanartPath  string   `json:"fanart_path,omitempty"`
+	ThumbPath   string   `json:"thumb_path,omitempty"`
+	ExtraFanart []string `json:"extrafanart,omitempty"`
 }
 
 type StatusSnapshot struct {
@@ -88,19 +105,50 @@ func (s *State) SetProgress(cur, tot int) {
 }
 
 func (s *State) RecordItem(res model.ProcessResult) {
+	item := StatusItem{
+		Number:     res.Number,
+		Filename:   res.Filename,
+		Status:     res.Status,
+		Message:    res.Message,
+		OutputDir:  res.OutputDir,
+		PosterPath: res.PosterPath,
+		ThumbPath:  res.ThumbPath,
+	}
+	if res.Metadata != nil {
+		item.Source = res.Metadata.Source
+		item.Title = res.Metadata.Title
+		item.Release = res.Metadata.Release
+		item.Runtime = res.Metadata.Runtime
+		item.Studio = res.Metadata.Studio
+		item.Publisher = res.Metadata.Publisher
+		item.Director = res.Metadata.Director
+		item.Series = res.Metadata.Series
+		item.Rating = res.Metadata.Score
+		item.Plot = res.Metadata.Outline
+		item.Website = res.Metadata.Website
+		item.Actors = append([]string{}, res.Metadata.Actors...)
+		item.Tags = append([]string{}, res.Metadata.Tags...)
+	}
+	if res.OutputDir != "" {
+		if res.ThumbPath != "" {
+			fanartCand := strings.Replace(res.ThumbPath, "-thumb.jpg", "-fanart.jpg", 1)
+			if st, err := os.Stat(fanartCand); err == nil && !st.IsDir() {
+				item.FanartPath = fanartCand
+			}
+		}
+		if item.FanartPath == "" {
+			item.FanartPath = res.ThumbPath
+		}
+		extraFolder := "extrafanart"
+		if cfg, err := s.LoadConfig(); err == nil && strings.TrimSpace(cfg.ExtraFanart.ExtraFanartFolder) != "" {
+			extraFolder = cfg.ExtraFanart.ExtraFanartFolder
+		}
+		item.ExtraFanart = findExtraFanart(res.OutputDir, extraFolder)
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	src := ""
-	if res.Metadata != nil {
-		src = res.Metadata.Source
-	}
-	s.items = append(s.items, StatusItem{
-		Number:   res.Number,
-		Filename: res.Filename,
-		Status:   res.Status,
-		Source:   src,
-		Message:  res.Message,
-	})
+	s.items = append(s.items, item)
 }
 
 func (s *State) Snapshot() StatusSnapshot {
@@ -288,6 +336,57 @@ func NewHandler(state *State) http.Handler {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]bool{"stopping": true})
+	})
+
+	mux.HandleFunc("/api/library", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+			return
+		}
+		cfg, err := state.LoadConfig()
+		if err != nil {
+			cfg = config.DefaultConfig()
+		}
+		root := strings.TrimSpace(r.URL.Query().Get("path"))
+		if root == "" {
+			base := strings.TrimSpace(cfg.Media.MediaPath)
+			if base == "" {
+				base, _ = os.Getwd()
+			}
+			outFolder := strings.TrimSpace(cfg.Common.SuccessOutputFolder)
+			if outFolder == "" {
+				outFolder = "JAV_output"
+			}
+			if filepath.IsAbs(outFolder) {
+				root = outFolder
+			} else {
+				root = filepath.Join(base, outFolder)
+			}
+		}
+		items, _ := ScanLibrary(root, cfg.ExtraFanart.ExtraFanartFolder)
+		writeJSON(w, http.StatusOK, map[string]any{
+			"root":  root,
+			"items": items,
+		})
+	})
+
+	mux.HandleFunc("/api/media/image", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+			return
+		}
+		imgPath := filepath.Clean(strings.TrimSpace(r.URL.Query().Get("path")))
+		if imgPath == "" || imgPath == "." || !isAllowedImageExt(imgPath) {
+			http.Error(w, "invalid image path", http.StatusBadRequest)
+			return
+		}
+		st, err := os.Stat(imgPath)
+		if err != nil || st.IsDir() {
+			http.Error(w, "image not found", http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Cache-Control", "private, max-age=300")
+		http.ServeFile(w, r, imgPath)
 	})
 
 	mux.HandleFunc("/api/emby/sync", func(w http.ResponseWriter, r *http.Request) {
