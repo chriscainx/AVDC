@@ -32,8 +32,11 @@ cp "${SCRIPT_DIR}/icons/PACKAGE_ICON_256.PNG" "${PKG_DIR}/ui/images/avdc_256.png
 # Ensure LF line endings on config/ui files
 sed -i 's/\r$//' "${PKG_DIR}/ui/config"
 
-tar -czf "${SPK_DIR}/package.tgz" -C "${PKG_DIR}" .
+# Pack package.tgz with explicit top-level paths (NO leading "./") and root:root ownership
+( cd "${PKG_DIR}" && tar --owner=0 --group=0 -czf "${SPK_DIR}/package.tgz" bin etc ui )
 EXTRACT_SIZE="$(du -sk "${PKG_DIR}" | awk '{print $1}')"
+CHECKSUM="$(md5sum "${SPK_DIR}/package.tgz" | awk '{print $1}')"
+CREATE_TIME="$(date +%Y%m%d-%H:%M:%S)"
 
 # 2. Populate top-level SPK metadata, conf, scripts, and icons
 cp "${SCRIPT_DIR}/conf/privilege" "${SPK_DIR}/conf/privilege"
@@ -70,11 +73,15 @@ silent_install="yes"
 silent_upgrade="yes"
 silent_uninstall="yes"
 extractsize="${EXTRACT_SIZE}"
+create_time="${CREATE_TIME}"
+checksum="${CHECKSUM}"
 EOF
 
-# 3. Create final uncompressed tar archive (.spk)
+# 3. Create final uncompressed tar archive (.spk) with INFO strictly first,
+#    no leading "./" prefixes, POSIX/GNU tar format, and root:root ownership.
 OUT_DIR="$(dirname "${OUT_SPK}")"
 mkdir -p "${OUT_DIR}"
 OUT_ABS="$(cd "${OUT_DIR}" && pwd)/$(basename "${OUT_SPK}")"
-tar -cf "${OUT_ABS}" -C "${SPK_DIR}" .
-echo "Built Synology DSM 7 SPK: ${OUT_ABS} (arch=${ARCH}, extractsize=${EXTRACT_SIZE}KB)"
+rm -f "${OUT_ABS}"
+( cd "${SPK_DIR}" && tar --format=gnu --owner=0 --group=0 -cf "${OUT_ABS}" INFO PACKAGE_ICON.PNG PACKAGE_ICON_256.PNG conf package.tgz scripts )
+echo "Built Synology DSM 7 SPK: ${OUT_ABS} (arch=${ARCH}, extractsize=${EXTRACT_SIZE}KB, md5=${CHECKSUM})"

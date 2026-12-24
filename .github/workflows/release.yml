@@ -57,7 +57,7 @@ jobs:
           ./packaging/synology/build_spk.sh "${VERSION}" aarch64 dist/linux-arm64/AVDC/avdc AVDC-dsm7-aarch64.spk
           ls -lh AVDC-dsm7-x86_64.spk AVDC-dsm7-aarch64.spk
           tar -tf AVDC-dsm7-x86_64.spk
-          tar -xOf AVDC-dsm7-x86_64.spk ./INFO
+          tar -xOf AVDC-dsm7-x86_64.spk INFO
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
